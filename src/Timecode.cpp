@@ -80,8 +80,8 @@ namespace
                frames < framerate.GetDropFramesPerMinute() && (minutes % 10) != 0;
     }
 
-    // Frame count counting the dropped labels. Frames need a defined framerate, and the result
-    // must fit the int32 range that Timecode uses.
+    // Frame count counting the dropped labels. The result must fit the int32 range that Timecode
+    // uses.
     int32_t AddDroppedLabels(Framerate framerate, int32_t frames)
     {
         // An undefined framerate is not drop-frame, so TimeParameters rejects it instead.
