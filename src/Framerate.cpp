@@ -77,35 +77,40 @@ namespace
         Framerate::Enum value;
     };
 
-    const Spelling spellings[] = {
-        {"23.976", Framerate::FPS_23976},  {"24", Framerate::FPS_24},
-        {"25", Framerate::FPS_25},         {"29.97", Framerate::FPS_2997},
-        {"29.97df", Framerate::FPS_2997DF}, {"29.97DF", Framerate::FPS_2997DF},
-        {"29.97 df", Framerate::FPS_2997DF}, {"29.97 DF", Framerate::FPS_2997DF},
-        {"30", Framerate::FPS_30},         {"30df", Framerate::FPS_30DF},
-        {"30DF", Framerate::FPS_30DF},     {"30 df", Framerate::FPS_30DF},
-        {"30 DF", Framerate::FPS_30DF},    {"48", Framerate::FPS_48},
-        {"50", Framerate::FPS_50},         {"60", Framerate::FPS_60},
-        {"96", Framerate::FPS_96},         {"100", Framerate::FPS_100},
-        {"120", Framerate::FPS_120},       {"59.94", Framerate::FPS_5994},
-        {"59.94df", Framerate::FPS_5994DF}, {"59.94DF", Framerate::FPS_5994DF},
-        {"59.94 df", Framerate::FPS_5994DF}, {"59.94 DF", Framerate::FPS_5994DF},
+    // Accepted spellings besides the canonical row names. Exactly these are accepted.
+    const Spelling aliases[] = {
+        {"29.97DF", Framerate::FPS_2997DF},
+        {"29.97 df", Framerate::FPS_2997DF},
+        {"29.97 DF", Framerate::FPS_2997DF},
+        {"30DF", Framerate::FPS_30DF},
+        {"30 df", Framerate::FPS_30DF},
+        {"30 DF", Framerate::FPS_30DF},
+        {"59.94DF", Framerate::FPS_5994DF},
+        {"59.94 df", Framerate::FPS_5994DF},
+        {"59.94 DF", Framerate::FPS_5994DF},
     };
 
     const Row& RowOf(Framerate::Enum value)
     {
-        // UNDEFINED, COUNT and any other value map to the UNDEFINED row.
         for (const Row& row : rows)
         {
             if (row.value == value)
                 return row;
         }
+        // Only UNDEFINED and COUNT may reach this point; any other value must have a row.
+        assert(value == Framerate::UNDEFINED || value == Framerate::COUNT);
         return rows[0];
     }
 
     Framerate::Enum ToEnum(const char* str)
     {
-        for (const Spelling& spelling : spellings)
+        // Row 0 (UNDEFINED) has an empty name and is skipped.
+        for (std::size_t i = 1; i < sizeof(rows) / sizeof(rows[0]); ++i)
+        {
+            if (std::strcmp(rows[i].name, str) == 0)
+                return rows[i].value;
+        }
+        for (const Spelling& spelling : aliases)
         {
             if (std::strcmp(spelling.text, str) == 0)
                 return spelling.value;

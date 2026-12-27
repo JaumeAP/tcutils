@@ -216,6 +216,12 @@ namespace
 
 Timecode::TimeParameters::TimeParameters(Framerate framerate, int32_t framesCountingDroppedFrames)
 {
+    // -1 is the sentinel for "not set"; any other negative frame count is invalid. Checked here,
+    // before any arithmetic, because the constructor arguments may be evaluated in any order.
+    if (framesCountingDroppedFrames < -1)
+    {
+        throw NegativeValues();
+    }
     if (framesCountingDroppedFrames == -1)
     {
         mHours   = -1;
@@ -272,22 +278,9 @@ Timecode::Timecode(Framerate framerate,
     }
 }
 
-namespace
-{
-    // -1 is the sentinel for "not set"; any other negative frame count is invalid.
-    Frames ValidatedFrames(Frames frames)
-    {
-        if (frames.GetValue() < -1)
-        {
-            throw Timecode::NegativeValues();
-        }
-        return frames;
-    }
-}
-
 Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
 : Timecode(
-      ValidatedFrames(frames).GetValue() == -1 ? Framerate() : framerate,
+      frames.GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
                                framerate.IsDrop() && frames.GetValue() >= 0
                                    ? frames.GetValue() +

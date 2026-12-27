@@ -152,6 +152,8 @@ public:
      * @brief Construct from frames, adding drop-frames if required.
      * @details Create a Timecode for the given frame position, without having counted the drop
      * frames (if applicable). This function is symmetrical with toFrames().
+     * A frame count of -1 gives an unset timecode with framerate UNDEFINED. Any other negative
+     * count throws NegativeValues.
      */
     explicit Timecode(Framerate framerate, Frames frames, WrapMode wrapMode = WrapMode::DEFAULT);
 
