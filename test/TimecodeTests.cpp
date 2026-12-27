@@ -147,7 +147,8 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     int sf = 0;
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
-                        // GetDropFramesPerMinute() frames dropped: 2 at 29.97DF and 30DF, 4 at 59.94DF
+                        // GetDropFramesPerMinute() frames dropped: 2 at 29.97DF and 30DF,
+        // 4 at 59.94DF
                         sf = framerate.GetDropFramesPerMinute();
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)
@@ -935,9 +936,10 @@ TEST_F(TimecodeTests, FromStringToSamples)
         const char* str1Sec = framerate.GetFrameCount() > 100 ? "00:00:01:000"
                               : framerate.IsDrop()            ? "00:00:01;00"
                                                               : "00:00:01:00";
+        const std::string dropLabel = "00:01:00;0" + std::to_string(framerate.GetDropFramesPerMinute());
         const std::string str1Min =
             framerate.GetFrameCount() > 100 ? "00:01:00:000"
-            : framerate.IsDrop()            ? "00:01:00;0" + std::to_string(framerate.GetDropFramesPerMinute())
+            : framerate.IsDrop()            ? dropLabel
                                             : "00:01:00:00";
         ASSERT_EQ(Timecode(framerate, strZero).ToSamples(sr).GetValue(), 0);
         ASSERT_EQ(Timecode(framerate, str1Frm).ToSamples(sr).GetValue(), oneFrmInSamples);
