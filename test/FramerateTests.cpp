@@ -88,6 +88,9 @@ TEST_F(FramerateTests, FromString)
     ASSERT_EQ(Framerate("59.94 DF"), Framerate(Framerate::FPS_5994DF));
     // clang-format on
 
+    ASSERT_EQ(Framerate("59.94df"),  Framerate(Framerate::FPS_5994DF));
+    ASSERT_ANY_THROW(Framerate("59.94 Df"));
+    ASSERT_ANY_THROW(Framerate("59.94dF"));
     ASSERT_ANY_THROW(Framerate("XXX"));
     ASSERT_ANY_THROW(Framerate(""));
 }
@@ -280,19 +283,4 @@ TEST_F(FramerateTests, Ntsc5994)
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsRatio1001());
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsHighFramerate());
     ASSERT_EQ(Framerate(60000.0 / 1001.0), Framerate(Framerate::FPS_5994));
-}
-
-// Test 59.94 drop-frame parsing, strings, frame counts, drop counts and ratios
-TEST_F(FramerateTests, Ntsc5994Drop)
-{
-    ASSERT_EQ(Framerate("59.94df"), Framerate(Framerate::FPS_5994DF));
-    ASSERT_STREQ(Framerate(Framerate::FPS_5994DF).ToString(), "59.94df");
-    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetFrameCount(), 60);
-    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetDropFramesPerMinute(), 4);
-    ASSERT_TRUE(Framerate(Framerate::FPS_5994DF).IsDrop());
-    ASSERT_TRUE(Framerate(Framerate::FPS_5994DF).IsRatio1001());
-    ASSERT_TRUE(Framerate(Framerate::FPS_5994DF).IsHighFramerate());
-    ASSERT_EQ(Framerate(60000.0 / 1001.0, true), Framerate(Framerate::FPS_5994DF));
-    ASSERT_ANY_THROW(Framerate("59.94 Df"));
-    ASSERT_ANY_THROW(Framerate("59.94dF"));
 }

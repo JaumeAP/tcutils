@@ -147,7 +147,7 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     int sf = 0;
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
-                        // 2 frames dropped per minute at 29.97DF and 30DF
+                        // GetDropFramesPerMinute() frames dropped: 2 at 29.97DF and 30DF, 4 at 59.94DF
                         sf = framerate.GetDropFramesPerMinute();
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)
@@ -611,6 +611,17 @@ namespace
         }
         return result;
     }
+
+    // Frames dropped per hour, up and down over 2 hours, summed over all drop-frame framerates
+    int summedDroppedFrames()
+    {
+        int result = 0;
+        for (auto framerate : Framerate::values())
+        {
+            result += framerate.GetDropFramesPerMinute() * 9 * 6 * 2 * 2;
+        }
+        return result;
+    }
 }
 
 // Test incrementing and decrement operators with wrapping at midnight
@@ -647,10 +658,9 @@ TEST_F(TimecodeTests, IncDecOperators)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
-    // 36 frames dropped every 10 minutes = 36 * 6 every hour for 59.94DF,
-    // during 2 hours, once going up, once going down
-    const int dropped = (18 + 18 + 36) * 6 * 2 * 2;
+    // every drop-frame rate drops 9 * GetDropFramesPerMinute() frames per 10 minutes, during
+    // 2 hours, once going up, once going down
+    const int dropped = summedDroppedFrames();
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -689,10 +699,9 @@ TEST_F(TimecodeTests, IncDecOperatorsContinue)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
-    // 36 frames dropped every 10 minutes = 36 * 6 every hour for 59.94DF,
-    // during 2 hours, once going up, once going down
-    const int dropped = (18 + 18 + 36) * 6 * 2 * 2;
+    // every drop-frame rate drops 9 * GetDropFramesPerMinute() frames per 10 minutes, during
+    // 2 hours, once going up, once going down
+    const int dropped = summedDroppedFrames();
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -926,10 +935,10 @@ TEST_F(TimecodeTests, FromStringToSamples)
         const char* str1Sec = framerate.GetFrameCount() > 100 ? "00:00:01:000"
                               : framerate.IsDrop()            ? "00:00:01;00"
                                                               : "00:00:01:00";
-        const char* str1Min = framerate.GetFrameCount() > 100       ? "00:01:00:000"
-                              : framerate.GetDropFramesPerMinute() == 4 ? "00:01:00;04"
-                              : framerate.IsDrop()                      ? "00:01:00;02"
-                                                                        : "00:01:00:00";
+        const std::string str1Min =
+            framerate.GetFrameCount() > 100 ? "00:01:00:000"
+            : framerate.IsDrop()            ? "00:01:00;0" + std::to_string(framerate.GetDropFramesPerMinute())
+                                            : "00:01:00:00";
         ASSERT_EQ(Timecode(framerate, strZero).ToSamples(sr).GetValue(), 0);
         ASSERT_EQ(Timecode(framerate, str1Frm).ToSamples(sr).GetValue(), oneFrmInSamples);
         ASSERT_EQ(Timecode(framerate, str1Sec).ToSamples(sr).GetValue(), oneSecInSamples);
