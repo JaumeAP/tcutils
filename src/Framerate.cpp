@@ -78,6 +78,16 @@ namespace
             return Framerate::FPS_100;
         if (std::strcmp("120", str) == 0)
             return Framerate::FPS_120;
+        if (std::strcmp("59.94", str) == 0)
+            return Framerate::FPS_5994;
+        if (std::strcmp("59.94df", str) == 0)
+            return Framerate::FPS_5994DF;
+        if (std::strcmp("59.94DF", str) == 0)
+            return Framerate::FPS_5994DF;
+        if (std::strcmp("59.94 df", str) == 0)
+            return Framerate::FPS_5994DF;
+        if (std::strcmp("59.94 DF", str) == 0)
+            return Framerate::FPS_5994DF;
 
         throw Framerate::StringParseError();
     }
@@ -96,6 +106,8 @@ namespace
                 return Framerate::FPS_2997DF;
             if (isNear(value, 30.0))
                 return Framerate::FPS_30DF;
+            if (isNear(value, 60000.0 / 1001.0))
+                return Framerate::FPS_5994DF;
             throw std::runtime_error("unsupported drop framerate");
         }
         if (isNear(value, 23.976))
@@ -120,6 +132,8 @@ namespace
             return Framerate::FPS_100;
         if (isNear(value, 120))
             return Framerate::FPS_120;
+        if (isNear(value, 60000.0 / 1001.0))
+            return Framerate::FPS_5994;
         throw std::runtime_error("unsupported framerate");
     }
 
@@ -177,6 +191,10 @@ int Framerate::GetFrameCount() const
             return 100;
         case FPS_120:
             return 120;
+        case FPS_5994:
+            return 60;
+        case FPS_5994DF:
+            return 60;
         case COUNT:
             return 0;
     }
@@ -215,6 +233,10 @@ const char* Framerate::ToString() const
             return "100";
         case FPS_120:
             return "120";
+        case FPS_5994:
+            return "59.94";
+        case FPS_5994DF:
+            return "59.94df";
         case COUNT:
             return "";
     }
@@ -228,13 +250,13 @@ bool Framerate::IsDefined() const
 
 bool Framerate::IsDrop() const
 {
-    return mValue == FPS_2997DF || mValue == FPS_30DF;
+    return mValue == FPS_2997DF || mValue == FPS_30DF || mValue == FPS_5994DF;
 }
 
 bool Framerate::IsHighFramerate() const
 {
     return mValue == FPS_48 || mValue == FPS_50 || mValue == FPS_60 || mValue == FPS_96 ||
-           mValue == FPS_100 || mValue == FPS_120;
+           mValue == FPS_100 || mValue == FPS_120 || mValue == FPS_5994 || mValue == FPS_5994DF;
 }
 
 bool Framerate::IsRatio1001() const
@@ -269,6 +291,10 @@ bool Framerate::IsRatio1001() const
             return false;
         case FPS_120:
             return false;
+        case FPS_5994:
+            return true;
+        case FPS_5994DF:
+            return true;
         case COUNT:
             return false;
     }

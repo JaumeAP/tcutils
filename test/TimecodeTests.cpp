@@ -196,6 +196,33 @@ TEST_F(TimecodeTests, FramesToTimecodeSymmetry)
 }
 
 // Test conversion to string
+TEST_F(TimecodeTests, DropFrame5994)
+{
+    // 59.94DF drops 4 frames per minute, except every tenth minute
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "00:10:00;00").ToFrames().GetValue(), 35964);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "00:01:00;04").ToFrames().GetValue(), 3600);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "01:00:00;00").ToFrames().GetValue(), 215784);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(35964)).ToString(), "00:10:00;00");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(35963)).ToString(), "00:09:59;59");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(3600)).ToString(),  "00:01:00;04");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(3599)).ToString(),  "00:00:59;59");
+    ASSERT_ANY_THROW(Timecode(Framerate::FPS_5994DF, "00:01:00;03"));
+    ASSERT_NO_THROW(Timecode(Framerate::FPS_5994DF, "00:10:00;00"));
+
+    Timecode tc(Framerate::FPS_5994DF, Frames(0));
+    for (int32_t f = 1; f <= 215784; ++f)
+    {
+        ++tc;
+        ASSERT_EQ(tc.ToFrames().GetValue(), f);
+    }
+    ASSERT_EQ(tc.ToString(), "01:00:00;00");
+    for (int32_t f = 215783; f >= 0; --f)
+    {
+        --tc;
+        ASSERT_EQ(tc.ToFrames().GetValue(), f);
+    }
+}
+
 TEST_F(TimecodeTests, ToString)
 {
     for (auto framerate : Framerate::values())

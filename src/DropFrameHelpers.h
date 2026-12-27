@@ -27,24 +27,39 @@
 
 #include <cstdint>
 
+#include <tcutils/Framerate.h>
+
 namespace
 {
-    inline int32_t dropFramesToRemoveForMinutes(const int32_t mins)
+    // Drop-frame helpers. A drop-frame framerate drops dropFramesPerMinute frames at every minute
+    // boundary, except every tenth minute: 2 for 29.97DF and 30DF, 4 for 59.94DF.
+    // A 10 minute block has 60 * framesPerTimecodeSecond * 10 - 9 * dropped frames
+    // (17982 for 29.97DF, 35964 for 59.94DF); a minute has 60 * framesPerTimecodeSecond - dropped.
+
+    inline int32_t dropFramesPerMinute(const Dolby::TcUtils::Framerate& framerate)
     {
-        return 2 * (mins - mins / 10);
+        return framerate.GetFrameCount() == 60 ? 4 : 2;
     }
 
-    inline int32_t dropFramesToAddForFrames(const int32_t frames)
+    inline int32_t dropFramesToRemoveForMinutes(const int32_t mins,
+                                                const Dolby::TcUtils::Framerate& framerate)
     {
-        // there are 17982 frames in 10 minutes
-        const int32_t numBlocks10mins   = frames / 17982;
-        const int32_t framesInLastBlock = frames % 17982;
+        return dropFramesPerMinute(framerate) * (mins - mins / 10);
+    }
+
+    inline int32_t dropFramesToAddForFrames(const int32_t frames,
+                                            const Dolby::TcUtils::Framerate& framerate)
+    {
+        const int32_t drop            = dropFramesPerMinute(framerate);
+        const int32_t framesPerMin    = 60 * framerate.GetFrameCount();
+        const int32_t framesPer10Mins = 10 * framesPerMin - 9 * drop;
+        const int32_t numBlocks10mins = frames / framesPer10Mins;
+        const int32_t framesInLastBlock = frames % framesPer10Mins;
         return
-            // every block of 10 mins, 18 frames were dropped (2 per minute, except
-            // for the first)
-            18 * numBlocks10mins +
-            // and in the last block, for every minute (1798 frames) 2 frames were
-            // dropped, starting from the second frame
-            2 * ((framesInLastBlock - 2) / 1798);
+            // every block of 10 mins, 9 minute boundaries drop `drop` frames each
+            9 * drop * numBlocks10mins +
+            // and in the last block, every minute boundary drops `drop` frames, starting
+            // from the first frame of the minute
+            drop * ((framesInLastBlock - drop) / (framesPerMin - drop));
     }
 }

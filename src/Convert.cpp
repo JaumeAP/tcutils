@@ -37,7 +37,7 @@ Seconds Convert::ToSeconds(Framerate framerate, DAMFSeconds damfSeconds)
     if (framerate.IsDrop())
     {
         const int32_t minutes = static_cast<int32_t>(t) / 60;
-        t -= static_cast<double>(dropFramesToRemoveForMinutes(minutes)) /
+        t -= static_cast<double>(dropFramesToRemoveForMinutes(minutes, framerate)) /
              static_cast<double>(framerate.GetFrameCount());
     }
     return Seconds(framerate.ApplyInverseRatio(t));
@@ -59,7 +59,7 @@ DAMFSeconds Convert::ToDAMFSeconds(Framerate framerate, Seconds seconds)
     if (framerate.IsDrop())
     {
         const int32_t frames = static_cast<int32_t>(t * framerate.GetFrameCount());
-        t += static_cast<double>(dropFramesToAddForFrames(frames)) /
+        t += static_cast<double>(dropFramesToAddForFrames(frames, framerate)) /
              static_cast<double>(framerate.GetFrameCount());
     }
     return DAMFSeconds(t);

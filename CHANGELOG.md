@@ -1,3 +1,7 @@
+# 1.4.0
+
+- Added framerates 59.94 and 59.94DF (drop-frame, 4 frames dropped per minute except every tenth).
+
 # 1.3.0
 
 - PRAU-6084: TimecodeSubframes rounds to nearest subframe.

@@ -65,6 +65,8 @@ public:
         FPS_96,
         FPS_100,
         FPS_120,
+        FPS_5994,
+        FPS_5994DF,
         COUNT
     };
 

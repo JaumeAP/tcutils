@@ -71,9 +71,9 @@ namespace
 
     int SkipDropFrames(Framerate framerate, int minutes, int seconds, int frames)
     {
-        return (framerate.IsDrop() && seconds == 0 && (frames == 0 || frames == 1) &&
+        return (framerate.IsDrop() && seconds == 0 && frames < dropFramesPerMinute(framerate) &&
                 (minutes % 10) != 0)
-                   ? 2
+                   ? dropFramesPerMinute(framerate)
                    : frames;
     }
 
@@ -259,8 +259,8 @@ Timecode::Timecode(Framerate framerate,
     {
         throw ValueOutOfRange();
     }
-    if (mFramerate.IsDrop() && mSeconds == 0 && (mFrames == 0 || mFrames == 1) &&
-        (mMinutes % 10) != 0)
+    if (mFramerate.IsDrop() && mSeconds == 0 && mFrames >= 0 &&
+        mFrames < dropFramesPerMinute(mFramerate) && (mMinutes % 10) != 0)
     {
         throw InvalidDropFrame();
     }
@@ -271,7 +271,8 @@ Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
       frames.GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
                                framerate.IsDrop() || frames.GetValue() == -1
-                                   ? frames.GetValue() + dropFramesToAddForFrames(frames.GetValue())
+                                   ? frames.GetValue() +
+                                         dropFramesToAddForFrames(frames.GetValue(), framerate)
                                    : frames.GetValue()),
       wrapMode)
 {
@@ -450,7 +451,7 @@ Frames Timecode::ToFrames() const
     if (mFramerate.IsDrop())
     {
         const int32_t mins = mHours * 60 + mMinutes;
-        return Frames(frames - dropFramesToRemoveForMinutes(mins));
+        return Frames(frames - dropFramesToRemoveForMinutes(mins, mFramerate));
     }
     return Frames(frames);
 }
@@ -546,10 +547,10 @@ Timecode& Timecode::operator++()
             }
         }
     }
-    if (mFramerate.IsDrop() && (mFrames == 0 || mFrames == 1) && mSeconds == 0 &&
+    if (mFramerate.IsDrop() && mFrames < dropFramesPerMinute(mFramerate) && mSeconds == 0 &&
         (mMinutes % 10) != 0)
     {
-        mFrames = 2;
+        mFrames = dropFramesPerMinute(mFramerate);
     }
     return *this;
 }
@@ -562,8 +563,8 @@ Timecode& Timecode::operator--()
         throw std::runtime_error("Can't go below frame zero in continuous mode");
     }
     mFrames--;
-    if (mFramerate.IsDrop() && (mFrames == 0 || mFrames == 1) && mSeconds == 0 &&
-        (mMinutes % 10) != 0)
+    if (mFramerate.IsDrop() && mFrames >= 0 && mFrames < dropFramesPerMinute(mFramerate) &&
+        mSeconds == 0 && (mMinutes % 10) != 0)
     {
         mFrames = -1;
     }
