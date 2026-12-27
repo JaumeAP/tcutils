@@ -58,6 +58,7 @@ set(public_headers
 
 set(private_headers
     src/DropFrameHelpers.h
+    src/RoundingHelpers.h
     )
 
 set(sources

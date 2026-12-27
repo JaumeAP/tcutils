@@ -84,7 +84,7 @@ namespace
     // must fit the int32 range that Timecode uses.
     int32_t AddDroppedLabels(Framerate framerate, int32_t frames)
     {
-        // An undefined framerate is not a drop-frame framerate, so it is rejected by TimeParameters.
+        // An undefined framerate is not drop-frame, so TimeParameters rejects it instead.
         if (frames < 0 || !framerate.IsDrop())
         {
             return frames;
@@ -155,9 +155,9 @@ namespace
         const double framesPerSample =
             static_cast<double>(framerate.GetFrameCount()) / samplerate.GetValue();
         const double framesCount = dsamples * framesPerSample;
-        // Strict: the NEAREST branch below uses frames + 1, which must still fit int32. The
-        // truncating cast is exact for the non-negative count, because the sample offset of half
-        // a sample keeps the count away from the frame boundary it would otherwise sit on.
+        // Strict: the NEAREST branch below uses frames + 1, which must still fit int32. The count
+        // is truncated to an integer by the cast; the TRUNCATE sample boundary is a known open
+        // question, see docs/deferred-findings.md.
         if (!(framesCount < static_cast<double>(std::numeric_limits<int32_t>::max())))
         {
             throw Timecode::ValueOutOfRange();
