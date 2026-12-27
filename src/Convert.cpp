@@ -26,6 +26,7 @@
 // WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "DropFrameHelpers.h"
+#include "RoundingHelpers.h"
 #include <cmath>
 #include <tcutils/Convert.h>
 

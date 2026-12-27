@@ -11,6 +11,7 @@ One line per finding, file first. The next change to that file fixes it.
 - `src/Convert.cpp`: ToSeconds maps skipped DAMF labels backwards at 59.94DF (for example 60.0 gives 59.993 s), while Timecode maps them forwards; map them the same way or reject them.
 - `test/TimecodeSamplesTests.cpp`: the last frame of the day is skipped for every rate and sample rate; assert its last sample directly and skip only that frame.
 - `include/tcutils/Timecode.h`: the DAMF doc sends the reader to README for 59.94DF, which README does not cover; add an example or drop the reference.
+- `src/Convert.cpp`: ToDAMFSeconds narrows `t * frameCount` through `wholeFrames` into int64 with no range check, so a huge Seconds value is undefined behaviour; check the range and decide what Convert returns.
 - `src/Framerate.cpp`: the aliases table has two comments saying the same thing; keep one.
 - `src/Framerate.cpp` and `src/DropFrameHelpers.h`: two tolerance helpers with unnamed constants (1e-4 in isNear, 1e-6 in wholeFrames); name both in one place.
 - `test/DropFrameTimecodeTests.cpp`: no BSD license header, unlike the sibling test files.

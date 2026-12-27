@@ -147,6 +147,7 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     int sf = 0;
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
+                        // GetDropFramesPerMinute() frames dropped at minutes not divisible by ten
                         sf = framerate.GetDropFramesPerMinute();
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)

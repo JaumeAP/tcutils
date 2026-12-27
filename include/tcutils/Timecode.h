@@ -189,8 +189,8 @@ public:
      * for integer framerates. For non-integer framerates (23.976, 29.97, 59.94) real-time equals
      * (DAMF-time*1001/1000). This is also commonly known as NTSC-time. However, for drop-frame
      * framerate 29.97DF and 59.94DF DAMF-time behaves differently compared to
-     * NTSC-time. See README.md for a
-     * detailed description of DAMF-time and its relation to real-time and NTSC-time.
+     * NTSC-time. See README.md for a detailed description of DAMF-time and its relation to
+     * real-time and NTSC-time.
      */
     explicit Timecode(Framerate framerate,
                       DAMFSeconds seconds,

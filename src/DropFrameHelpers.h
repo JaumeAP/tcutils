@@ -25,7 +25,6 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY
 // WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#include <cmath>
 #include <cstdint>
 
 #include <tcutils/Framerate.h>
@@ -41,19 +40,6 @@ namespace
                                                 const Dolby::TcUtils::Framerate& framerate)
     {
         return framerate.GetDropFramesPerMinute() * (mins - mins / 10);
-    }
-
-    // Whole frames of a fractional frame count. A count within 1e-6 frames of a whole number is
-    // taken as that whole number, so a floating point error below a frame boundary does not drop
-    // a frame; otherwise the count is rounded down.
-    inline int64_t wholeFrames(double frames)
-    {
-        const double nearest = std::round(frames);
-        if (std::abs(frames - nearest) < 1e-6)
-        {
-            return static_cast<int64_t>(nearest);
-        }
-        return static_cast<int64_t>(std::floor(frames));
     }
 
     // Computed in 64 bits: the result is the number of dropped frames for a frame count near the

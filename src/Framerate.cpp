@@ -25,6 +25,7 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY
 // WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+#include <cassert>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -93,6 +94,8 @@ namespace
 
     const Row& RowOf(Framerate::Enum value)
     {
+        // Only UNDEFINED and the defined values may reach this point.
+        assert(value >= Framerate::UNDEFINED && value < Framerate::COUNT);
         for (const Row& row : rows)
         {
             if (row.value == value)
@@ -172,8 +175,7 @@ const char* Framerate::ToString() const
 
 bool Framerate::IsDefined() const
 {
-    // An out-of-range value has no row, so it has no frame count and is not defined.
-    return RowOf(mValue).frameCount != 0;
+    return mValue >= 0 && mValue < COUNT;
 }
 
 bool Framerate::IsDrop() const

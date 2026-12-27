@@ -31,8 +31,10 @@
 #include <stdexcept>
 #include <tcutils/Timecode.h>
 
-#include "DropFrameHelpers.h"
 #include <limits>
+
+#include "DropFrameHelpers.h"
+#include "RoundingHelpers.h"
 
 using namespace Dolby::TcUtils;
 
@@ -78,11 +80,19 @@ namespace
                frames < framerate.GetDropFramesPerMinute() && (minutes % 10) != 0;
     }
 
-    // Frame count counting the dropped labels, for a drop-frame framerate. Throws when the result
-    // does not fit the int32 range that Timecode uses.
-    int32_t FramesCountingDroppedFrames(Framerate framerate, int32_t frames)
+    // Frame count counting the dropped labels. Frames need a defined framerate, and the result
+    // must fit the int32 range that Timecode uses.
+    int32_t AddDroppedLabels(Framerate framerate, int32_t frames)
     {
-        if (!framerate.IsDrop() || frames < 0)
+        if (frames < 0)
+        {
+            return frames;
+        }
+        if (!framerate.IsDefined())
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        if (!framerate.IsDrop())
         {
             return frames;
         }
@@ -93,6 +103,34 @@ namespace
             throw Timecode::ValueOutOfRange();
         }
         return static_cast<int32_t>(total);
+    }
+
+    // Rounds a fractional frame count to a whole frame count of int32 range. The range is checked
+    // before any rounding, so the narrowing cannot wrap; NaN fails the check too.
+    int32_t RoundFrameCount(double framesCount, RoundingMode roundingMode)
+    {
+        if (!(framesCount <= static_cast<double>(std::numeric_limits<int32_t>::max())))
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        switch (roundingMode)
+        {
+            case RoundingMode::NEAREST:
+            {
+                return static_cast<int32_t>(std::round(framesCount));
+            }
+            case RoundingMode::TRUNCATE:
+            {
+                // Due to rounding errors, going from Timecode to seconds and back can leave us one
+                // frame early; wholeFrames takes such a count as the whole frame it is within
+                // rounding error of, which keeps the conversions symmetrical.
+                return static_cast<int32_t>(wholeFrames(framesCount));
+            }
+            default:
+                assert(false);
+                break;
+        }
+        return -1;
     }
 
     int SkipDropFrames(Framerate framerate, int minutes, int seconds, int frames)
@@ -123,7 +161,12 @@ namespace
         const double dsamples = framerate.ApplyRatio(static_cast<double>(samples.GetValue()) + 0.5);
         const double framesPerSample =
             static_cast<double>(framerate.GetFrameCount()) / samplerate.GetValue();
-        const auto frames = static_cast<int32_t>(dsamples * framesPerSample);
+        const double framesCount = dsamples * framesPerSample;
+        if (!(framesCount <= static_cast<double>(std::numeric_limits<int32_t>::max())))
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        const auto frames = static_cast<int32_t>(framesCount);
 
         switch (roundingMode)
         {
@@ -157,31 +200,8 @@ namespace
         }
 
         const double secondsRatioAdjusted = framerate.ApplyRatio(seconds.GetValue());
-        const double framesCount = secondsRatioAdjusted * framerate.GetFrameCount();
-        // Checked before any rounding, so the narrowing to int32 cannot wrap.
-        if (!(framesCount <= static_cast<double>(std::numeric_limits<int32_t>::max())))
-        {
-            throw Timecode::ValueOutOfRange();
-        }
-
-        switch (roundingMode)
-        {
-            case RoundingMode::NEAREST:
-            {
-                return Frames(static_cast<int32_t>(std::round(framesCount)));
-            }
-            case RoundingMode::TRUNCATE:
-            {
-                // Due to rounding errors, going from Timecode to seconds and back can leave us one
-                // frame early; wholeFrames takes such a count as the whole frame it is within
-                // rounding error of, which keeps this function symmetrical.
-                return Frames(static_cast<int32_t>(wholeFrames(framesCount)));
-            }
-            default:
-                assert(false);
-                break;
-        }
-        return Frames(-1);
+        return Frames(
+            RoundFrameCount(secondsRatioAdjusted * framerate.GetFrameCount(), roundingMode));
     }
 
     int32_t CalculateFramesCountingDroppedFrames(Framerate framerate,
@@ -194,32 +214,8 @@ namespace
             return -1;
         }
 
-        const double framesCountingDroppedFrames =
-            seconds.GetValue() * static_cast<double>(framerate.GetFrameCount());
-        // Checked before any conversion, so the rounding below cannot overflow.
-        if (framesCountingDroppedFrames > static_cast<double>(std::numeric_limits<int32_t>::max()))
-        {
-            throw Timecode::ValueOutOfRange();
-        }
-
-        switch (roundingMode)
-        {
-            case RoundingMode::NEAREST:
-            {
-                return static_cast<int32_t>(std::round(framesCountingDroppedFrames));
-            }
-            case RoundingMode::TRUNCATE:
-            {
-                // Due to rounding errors, going from Timecode to seconds and back can leave us one
-                // frame early; wholeFrames takes such a count as the whole frame it is within
-                // rounding error of, which keeps this function symmetrical.
-                return static_cast<int32_t>(wholeFrames(framesCountingDroppedFrames));
-            }
-            default:
-                assert(false);
-                break;
-        }
-        return -1;
+        return RoundFrameCount(seconds.GetValue() * static_cast<double>(framerate.GetFrameCount()),
+                               roundingMode);
     }
 
 }
@@ -297,7 +293,7 @@ Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
 : Timecode(
       frames.GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
-                               FramesCountingDroppedFrames(framerate, frames.GetValue())),
+                               AddDroppedLabels(framerate, frames.GetValue())),
       wrapMode)
 {
 }
