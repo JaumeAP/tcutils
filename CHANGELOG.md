@@ -1,6 +1,6 @@
 # 1.4.0
 
-- Added framerates 59.94 and 59.94DF (drop-frame, 4 frames dropped per minute except every tenth).
+- Added framerate 59.94.
 
 # 1.3.0
 

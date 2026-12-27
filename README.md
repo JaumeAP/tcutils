@@ -176,7 +176,6 @@ Usage: [time] <framerate> <samplerate> <rounding-mode>
     100
     120
     59.94
-    59.94df
 
   samplerate default is 48000
 

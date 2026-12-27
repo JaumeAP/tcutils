@@ -32,7 +32,7 @@
 namespace
 {
     // Drop-frame helpers. The drop count per minute comes from the framerate
-    // (2 for 29.97DF and 30DF, 4 for 59.94DF); every tenth minute is not dropped.
+    // (2 for 29.97DF and 30DF); every tenth minute is not dropped.
     // A 10 minute block holds 10 * 60 * frameCount - 9 * drop frames,
     // a minute holds 60 * frameCount - drop frames.
 

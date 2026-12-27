@@ -64,7 +64,6 @@ namespace
         {Framerate::FPS_100, "100", 100, 0, false, true, 100.0},
         {Framerate::FPS_120, "120", 120, 0, false, true, 120.0},
         {Framerate::FPS_5994, "59.94", 60, 0, true, true, 60000.0 / 1001.0},
-        {Framerate::FPS_5994DF, "59.94df", 60, 4, true, true, 60000.0 / 1001.0},
     };
 
     static_assert(static_cast<int>(sizeof(rows) / sizeof(rows[0])) == Framerate::COUNT + 1,
@@ -85,9 +84,6 @@ namespace
         {"30DF", Framerate::FPS_30DF},
         {"30 df", Framerate::FPS_30DF},
         {"30 DF", Framerate::FPS_30DF},
-        {"59.94DF", Framerate::FPS_5994DF},
-        {"59.94 df", Framerate::FPS_5994DF},
-        {"59.94 DF", Framerate::FPS_5994DF},
     };
 
     const Row& RowOf(Framerate::Enum value)

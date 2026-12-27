@@ -66,7 +66,6 @@ public:
         FPS_100,
         FPS_120,
         FPS_5994,
-        FPS_5994DF,
         COUNT
     };
 
@@ -148,12 +147,12 @@ public:
     /** @brief Whether this framerate is a drop-frame framerate. */
     bool IsDrop() const;
     /** @brief Frames dropped at each minute boundary, except every tenth minute: 2 for 29.97DF and
-     * 30DF, 4 for 59.94DF, 0 for non drop-frame framerates. */
+     * 30DF, 0 for non drop-frame framerates. */
     int GetDropFramesPerMinute() const;
-    /** @brief Whether this framerate is an NTSC 1000/1001 framerate (23.976, 29.97, 59.94 and their drop-frame variants) */
+    /** @brief Whether this framerate is an NTSC 1000/1001 framerate (23.976, 29.97, 59.94) */
     bool IsRatio1001() const;
     /** @brief Whether this framerate is a high framerate (double and quadruple of 24,25,30 fps, and
-     * 59.94 and 59.94DF) */
+     * 59.94) */
     bool IsHighFramerate() const;
 
     /** @brief Multiply value with 1000/1001 for NTSC 1000/1001 framerates, else leave untouched.
