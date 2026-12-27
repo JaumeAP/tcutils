@@ -147,7 +147,7 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     int sf = 0;
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
-                        // 2 frames dropped per minute at 29.97DF and 30DF
+                        // GetDropFramesPerMinute() frames dropped at minutes not divisible by ten
                         sf = framerate.GetDropFramesPerMinute();
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)
@@ -203,9 +203,18 @@ TEST_F(TimecodeTests, UndefinedFramerateFrames)
     ASSERT_FALSE(Timecode(Framerate::UNDEFINED, Frames(-1)).IsValid());
     ASSERT_EQ(Timecode(Framerate::UNDEFINED, Frames(-1)).ToFrames().GetValue(), -1);
     // Negative frame counts below the sentinel are rejected, also at drop-frame framerates
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1799)));
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1798)));
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_24, Frames(-2)));
+    ASSERT_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1799)), Timecode::NegativeValues);
+    ASSERT_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1798)), Timecode::NegativeValues);
+    ASSERT_THROW(Timecode(Framerate::FPS_24, Frames(-2)), Timecode::NegativeValues);
+    // an unset timecode converts to the -1 sentinel, not to a negative count below it
+    ASSERT_EQ(Timecode(Framerate::FPS_24, Frames(-1)).ToFrames().GetValue(), -1);
+    ASSERT_EQ(Timecode(Framerate::FPS_2997DF, Frames(-1)).ToFrames().GetValue(), -1);
+    // frames need a framerate
+    ASSERT_THROW(Timecode(Framerate::UNDEFINED, Frames(5)), Timecode::ValueOutOfRange);
+    // a sample position beyond the int32 frame range is rejected, not wrapped
+    ASSERT_THROW(Timecode(Framerate::FPS_25, Samples(4200000000000LL), Samplerate(48000.0),
+                          RoundingMode::TRUNCATE),
+                 Timecode::ValueOutOfRange);
 }
 
 TEST_F(TimecodeTests, NonDrop5994)
@@ -580,6 +589,17 @@ namespace
         }
         return result;
     }
+
+    // Frames dropped per hour, up and down over 2 hours, summed over all drop-frame framerates
+    int summedDroppedFrames()
+    {
+        int result = 0;
+        for (auto framerate : Framerate::values())
+        {
+            result += framerate.GetDropFramesPerMinute() * 9 * 6 * 2 * 2;
+        }
+        return result;
+    }
 }
 
 // Test incrementing and decrement operators with wrapping at midnight
@@ -616,9 +636,9 @@ TEST_F(TimecodeTests, IncDecOperators)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
-    // during 2 hours, once going up, once going down
-    const int dropped = (18 + 18) * 6 * 2 * 2;
+    // every drop-frame rate drops 9 * GetDropFramesPerMinute() frames per 10 minutes, during
+    // 2 hours, once going up, once going down
+    const int dropped = summedDroppedFrames();
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -657,9 +677,9 @@ TEST_F(TimecodeTests, IncDecOperatorsContinue)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
-    // during 2 hours, once going up, once going down
-    const int dropped = (18 + 18) * 6 * 2 * 2;
+    // every drop-frame rate drops 9 * GetDropFramesPerMinute() frames per 10 minutes, during
+    // 2 hours, once going up, once going down
+    const int dropped = summedDroppedFrames();
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -894,8 +914,9 @@ TEST_F(TimecodeTests, FromStringToSamples)
                               : framerate.IsDrop()            ? "00:00:01;00"
                                                               : "00:00:01:00";
         const char* str1Min = framerate.GetFrameCount() > 100 ? "00:01:00:000"
-                              : framerate.IsDrop()            ? "00:01:00;02"
-                                                              : "00:01:00:00";
+                              : framerate.GetEnum() == Framerate::FPS_5994DF ? "00:01:00;04"
+                              : framerate.IsDrop()                           ? "00:01:00;02"
+                                                                             : "00:01:00:00";
         ASSERT_EQ(Timecode(framerate, strZero).ToSamples(sr).GetValue(), 0);
         ASSERT_EQ(Timecode(framerate, str1Frm).ToSamples(sr).GetValue(), oneFrmInSamples);
         ASSERT_EQ(Timecode(framerate, str1Sec).ToSamples(sr).GetValue(), oneSecInSamples);

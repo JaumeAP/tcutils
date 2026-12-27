@@ -31,7 +31,10 @@
 #include <stdexcept>
 #include <tcutils/Timecode.h>
 
+#include <limits>
+
 #include "DropFrameHelpers.h"
+#include "RoundingHelpers.h"
 
 using namespace Dolby::TcUtils;
 
@@ -77,6 +80,52 @@ namespace
                frames < framerate.GetDropFramesPerMinute() && (minutes % 10) != 0;
     }
 
+    // Frame count counting the dropped labels. The result must fit the int32 range that Timecode
+    // uses.
+    int32_t AddDroppedLabels(Framerate framerate, int32_t frames)
+    {
+        // An undefined framerate is not drop-frame, so TimeParameters rejects it instead.
+        if (frames < 0 || !framerate.IsDrop())
+        {
+            return frames;
+        }
+        const int64_t total =
+            static_cast<int64_t>(frames) + dropFramesToAddForFrames(frames, framerate);
+        if (total > std::numeric_limits<int32_t>::max())
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        return static_cast<int32_t>(total);
+    }
+
+    // Rounds a fractional frame count to a whole frame count of int32 range. The range is checked
+    // before any rounding, so the narrowing cannot wrap; NaN fails the check too.
+    int32_t RoundFrameCount(double framesCount, RoundingMode roundingMode)
+    {
+        if (!(framesCount <= static_cast<double>(std::numeric_limits<int32_t>::max())))
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        switch (roundingMode)
+        {
+            case RoundingMode::NEAREST:
+            {
+                return static_cast<int32_t>(std::round(framesCount));
+            }
+            case RoundingMode::TRUNCATE:
+            {
+                // Due to rounding errors, going from Timecode to seconds and back can leave us one
+                // frame early; wholeFrames takes such a count as the whole frame it is within
+                // rounding error of, which keeps the conversions symmetrical.
+                return static_cast<int32_t>(wholeFrames(framesCount));
+            }
+            default:
+                assert(false);
+                break;
+        }
+        return -1;
+    }
+
     int SkipDropFrames(Framerate framerate, int minutes, int seconds, int frames)
     {
         return IsSkippedLabel(framerate, minutes, seconds, frames)
@@ -105,7 +154,15 @@ namespace
         const double dsamples = framerate.ApplyRatio(static_cast<double>(samples.GetValue()) + 0.5);
         const double framesPerSample =
             static_cast<double>(framerate.GetFrameCount()) / samplerate.GetValue();
-        const auto frames = static_cast<int32_t>(dsamples * framesPerSample);
+        const double framesCount = dsamples * framesPerSample;
+        // Strict: the NEAREST branch below uses frames + 1, which must still fit int32. The count
+        // is truncated to an integer by the cast; the TRUNCATE sample boundary is a known open
+        // question, see docs/deferred-findings.md.
+        if (!(framesCount < static_cast<double>(std::numeric_limits<int32_t>::max())))
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        const auto frames = static_cast<int32_t>(framesCount);
 
         switch (roundingMode)
         {
@@ -132,84 +189,29 @@ namespace
 
     Frames CalculateFrames(Framerate framerate, Seconds seconds, RoundingMode roundingMode)
     {
-        if (framerate == Framerate::UNDEFINED || seconds.GetValue() < 0.0)
+        // !(x >= 0.0) also rejects NaN, which compares false with everything.
+        if (framerate == Framerate::UNDEFINED || !(seconds.GetValue() >= 0.0))
         {
             return Frames(-1);
         }
 
         const double secondsRatioAdjusted = framerate.ApplyRatio(seconds.GetValue());
-
-        switch (roundingMode)
-        {
-            case RoundingMode::NEAREST:
-            {
-                return Frames(static_cast<int32_t>(
-                    std::lround(secondsRatioAdjusted * framerate.GetFrameCount())));
-            }
-            case RoundingMode::TRUNCATE:
-            {
-                const auto dframeCount = static_cast<double>(framerate.GetFrameCount());
-                const auto frames      = static_cast<int32_t>(secondsRatioAdjusted * dframeCount);
-
-                // Due to rounding errors, it is possible that going from Timecode to seconds and
-                // back will leave us at the previous frame. By reconverting the next frame back to
-                // seconds, we can test for this situation and return the expected timecode,
-                // effectively making this function symmetrical.
-                const double invSeconds =
-                    framerate.ApplyInverseRatio(static_cast<double>(frames + 1) / dframeCount);
-                if (invSeconds == seconds.GetValue())
-                {
-                    return Frames(frames + 1);
-                }
-
-                return Frames(frames);
-            }
-            default:
-                assert(false);
-                break;
-        }
-        return Frames(-1);
+        return Frames(
+            RoundFrameCount(secondsRatioAdjusted * framerate.GetFrameCount(), roundingMode));
     }
 
     int32_t CalculateFramesCountingDroppedFrames(Framerate framerate,
                                                  DAMFSeconds seconds,
                                                  RoundingMode roundingMode)
     {
-        if (framerate == Framerate::UNDEFINED || seconds.GetValue() < 0.0)
+        // !(x >= 0.0) also rejects NaN, which compares false with everything.
+        if (framerate == Framerate::UNDEFINED || !(seconds.GetValue() >= 0.0))
         {
             return -1;
         }
 
-        const double framesCountingDroppedFrames =
-            seconds.GetValue() * static_cast<double>(framerate.GetFrameCount());
-
-        switch (roundingMode)
-        {
-            case RoundingMode::NEAREST:
-            {
-                return static_cast<int32_t>(std::lround(framesCountingDroppedFrames));
-            }
-            case RoundingMode::TRUNCATE:
-            {
-                const auto frames = static_cast<int32_t>(framesCountingDroppedFrames);
-
-                // Due to rounding errors, it is possible that going from Timecode to seconds and
-                // back will leave us at the previous frame. By reconverting the next frame back to
-                // seconds, we can test for this situation and return the expected timecode,
-                // effectively making this function symmetrical.
-                const double invSeconds = static_cast<double>(frames + 1) /
-                                          static_cast<double>(framerate.GetFrameCount());
-                if (invSeconds == seconds.GetValue())
-                {
-                    return frames + 1;
-                }
-                return frames;
-            }
-            default:
-                assert(false);
-                break;
-        }
-        return -1;
+        return RoundFrameCount(seconds.GetValue() * static_cast<double>(framerate.GetFrameCount()),
+                               roundingMode);
     }
 
 }
@@ -229,6 +231,11 @@ Timecode::TimeParameters::TimeParameters(Framerate framerate, int32_t framesCoun
         mSeconds = -1;
         mFrames  = -1;
         return;
+    }
+    // Frames need a framerate: UNDEFINED has no frames per second to divide by.
+    if (!framerate.IsDefined())
+    {
+        throw ValueOutOfRange();
     }
 
     const int framesPerTCSecond = framerate.GetFrameCount();
@@ -282,10 +289,7 @@ Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
 : Timecode(
       frames.GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
-                               framerate.IsDrop() && frames.GetValue() >= 0
-                                   ? frames.GetValue() +
-                                         dropFramesToAddForFrames(frames.GetValue(), framerate)
-                                   : frames.GetValue()),
+                               AddDroppedLabels(framerate, frames.GetValue())),
       wrapMode)
 {
 }
@@ -440,8 +444,7 @@ std::string Timecode::ToString() const
 
 DAMFSeconds Timecode::ToDAMFSeconds() const
 {
-    if (mFramerate == Framerate::UNDEFINED || mHours == -1 || mMinutes == -1 || mSeconds == -1 ||
-        mFrames == -1)
+    if (mFramerate == Framerate::UNDEFINED || !IsSet())
     {
         return DAMFSeconds(-1.);
     }
@@ -458,6 +461,11 @@ DAMFSeconds Timecode::ToDAMFSeconds() const
 
 Frames Timecode::ToFrames() const
 {
+    // An unset timecode has no frame count; it converts to the -1 sentinel.
+    if (!IsSet())
+    {
+        return Frames(-1);
+    }
     const int32_t frames =
         (mHours * 3600 + mMinutes * 60 + mSeconds) * mFramerate.GetFrameCount() + mFrames;
     if (mFramerate.IsDrop())

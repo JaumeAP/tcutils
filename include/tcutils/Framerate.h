@@ -66,6 +66,7 @@ public:
         FPS_100,
         FPS_120,
         FPS_5994,
+        FPS_5994DF,
         COUNT
     };
 
@@ -112,7 +113,8 @@ public:
     /**
      * @brief Construct from value in FPS and drop-frame indicator.
      * @param fps The framerate value in FPS.
-     * @param drop Whether to create a drop-frame Framerate (only for 29.97 and 30; other values throw).
+     * @param drop Whether to create a drop-frame Framerate (only for 29.97DF, 30DF and 59.94DF; see
+     * GetDropFramesPerMinute()). Other values throw.
      */
     explicit Framerate(double fps, bool drop);
 
@@ -146,8 +148,8 @@ public:
 
     /** @brief Whether this framerate is a drop-frame framerate. */
     bool IsDrop() const;
-    /** @brief Frames dropped at each minute boundary, except every tenth minute: 2 for 29.97DF and
-     * 30DF, 0 for non drop-frame framerates. */
+    /** @brief Frames dropped at each minute boundary, except every tenth minute; 0 for non
+     * drop-frame framerates. */
     int GetDropFramesPerMinute() const;
     /** @brief Whether this framerate is an NTSC 1000/1001 framerate (23.976, 29.97, 59.94) */
     bool IsRatio1001() const;
