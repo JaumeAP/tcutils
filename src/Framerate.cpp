@@ -25,18 +25,17 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY
 // WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#include <cassert>
 #include <cmath>
-#include <cstring>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <tcutils/Framerate.h>
 
 using namespace Dolby::TcUtils;
 
 namespace
 {
-    // One row per framerate. The row is found by its enum value, not by its position.
+    // One row per defined framerate. The row is found by its enum value, not by its position.
     struct Row
     {
         Framerate::Enum value;
@@ -48,8 +47,10 @@ namespace
         double fps;
     };
 
+    // Returned for UNDEFINED and for any value that has no row.
+    const Row undefinedRow = {Framerate::UNDEFINED, "", 0, 0, false, false, 0.0};
+
     const Row rows[] = {
-        {Framerate::UNDEFINED, "", 0, 0, false, false, 0.0},
         {Framerate::FPS_23976, "23.976", 24, 0, true, false, 23.976},
         {Framerate::FPS_24, "24", 24, 0, false, false, 24.0},
         {Framerate::FPS_25, "25", 25, 0, false, false, 25.0},
@@ -67,8 +68,8 @@ namespace
         {Framerate::FPS_5994DF, "59.94df", 60, 4, true, true, 60000.0 / 1001.0},
     };
 
-    static_assert(static_cast<int>(sizeof(rows) / sizeof(rows[0])) == Framerate::COUNT + 1,
-                  "framerate table must have one row per enum value");
+    static_assert(static_cast<int>(sizeof(rows) / sizeof(rows[0])) == Framerate::COUNT,
+                  "framerate table must have one row per defined enum value");
 
     // Accepted spellings. Exactly these strings are accepted; nothing is normalised.
     struct Spelling
@@ -97,22 +98,20 @@ namespace
             if (row.value == value)
                 return row;
         }
-        // Only UNDEFINED and COUNT may reach this point; any other value must have a row.
-        assert(value == Framerate::UNDEFINED || value == Framerate::COUNT);
-        return rows[0];
+        return undefinedRow;
     }
 
-    Framerate::Enum ToEnum(const char* str)
+    // Compares the whole string, so an embedded NUL never matches a row or an alias.
+    Framerate::Enum ToEnum(const std::string& str)
     {
-        // Row 0 (UNDEFINED) has an empty name and is skipped.
-        for (std::size_t i = 1; i < sizeof(rows) / sizeof(rows[0]); ++i)
+        for (const Row& row : rows)
         {
-            if (std::strcmp(rows[i].name, str) == 0)
-                return rows[i].value;
+            if (str == row.name)
+                return row.value;
         }
         for (const Spelling& spelling : aliases)
         {
-            if (std::strcmp(spelling.text, str) == 0)
+            if (str == spelling.text)
                 return spelling.value;
         }
         throw Framerate::StringParseError();
@@ -128,8 +127,6 @@ namespace
     {
         for (const Row& row : rows)
         {
-            if (row.value == Framerate::UNDEFINED)
-                continue;
             if ((row.dropPerMinute > 0) == isDrop && isNear(value, row.fps))
                 return row.value;
         }
@@ -139,12 +136,12 @@ namespace
 }
 
 Framerate::Framerate(const char* str)
-: mValue(ToEnum(str))
+: mValue(ToEnum(std::string(str)))
 {
 }
 
 Framerate::Framerate(const std::string& str)
-: Framerate(str.c_str())
+: mValue(ToEnum(str))
 {
 }
 

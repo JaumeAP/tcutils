@@ -32,6 +32,7 @@
 #include <tcutils/Timecode.h>
 
 #include "DropFrameHelpers.h"
+#include <limits>
 
 using namespace Dolby::TcUtils;
 
@@ -75,6 +76,23 @@ namespace
     {
         return framerate.IsDrop() && seconds == 0 && frames >= 0 &&
                frames < framerate.GetDropFramesPerMinute() && (minutes % 10) != 0;
+    }
+
+    // Frame count counting the dropped labels, for a drop-frame framerate. Throws when the result
+    // does not fit the int32 range that Timecode uses.
+    int32_t FramesCountingDroppedFrames(Framerate framerate, int32_t frames)
+    {
+        if (!framerate.IsDrop() || frames < 0)
+        {
+            return frames;
+        }
+        const int64_t total =
+            static_cast<int64_t>(frames) + dropFramesToAddForFrames(frames, framerate);
+        if (total > std::numeric_limits<int32_t>::max())
+        {
+            throw Timecode::ValueOutOfRange();
+        }
+        return static_cast<int32_t>(total);
     }
 
     int SkipDropFrames(Framerate framerate, int minutes, int seconds, int frames)
@@ -191,19 +209,10 @@ namespace
             }
             case RoundingMode::TRUNCATE:
             {
-                const auto frames = static_cast<int32_t>(framesCountingDroppedFrames);
-
-                // Due to rounding errors, it is possible that going from Timecode to seconds and
-                // back will leave us at the previous frame. By reconverting the next frame back to
-                // seconds, we can test for this situation and return the expected timecode,
-                // effectively making this function symmetrical.
-                const double invSeconds = static_cast<double>(frames + 1) /
-                                          static_cast<double>(framerate.GetFrameCount());
-                if (invSeconds == seconds.GetValue())
-                {
-                    return frames + 1;
-                }
-                return frames;
+                // Due to rounding errors, going from Timecode to seconds and back can leave us one
+                // frame early; wholeFrames takes such a count as the whole frame it is within
+                // rounding error of, which keeps this function symmetrical.
+                return static_cast<int32_t>(wholeFrames(framesCountingDroppedFrames));
             }
             default:
                 assert(false);
@@ -229,6 +238,11 @@ Timecode::TimeParameters::TimeParameters(Framerate framerate, int32_t framesCoun
         mSeconds = -1;
         mFrames  = -1;
         return;
+    }
+    // Frames need a framerate: UNDEFINED has no frames per second to divide by.
+    if (!framerate.IsDefined())
+    {
+        throw ValueOutOfRange();
     }
 
     const int framesPerTCSecond = framerate.GetFrameCount();
@@ -282,10 +296,7 @@ Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
 : Timecode(
       frames.GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
-                               framerate.IsDrop() && frames.GetValue() >= 0
-                                   ? frames.GetValue() +
-                                         dropFramesToAddForFrames(frames.GetValue(), framerate)
-                                   : frames.GetValue()),
+                               FramesCountingDroppedFrames(framerate, frames.GetValue())),
       wrapMode)
 {
 }
@@ -458,6 +469,11 @@ DAMFSeconds Timecode::ToDAMFSeconds() const
 
 Frames Timecode::ToFrames() const
 {
+    // An unset timecode has no frame count; it converts to the -1 sentinel.
+    if (mHours == -1 || mMinutes == -1 || mSeconds == -1 || mFrames == -1)
+    {
+        return Frames(-1);
+    }
     const int32_t frames =
         (mHours * 3600 + mMinutes * 60 + mSeconds) * mFramerate.GetFrameCount() + mFrames;
     if (mFramerate.IsDrop())

@@ -31,6 +31,9 @@ TEST_F(DropFrameTimecodeTests, DropFrame5994)
     ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "01:00:00;00").ToFrames().GetValue(),
               216000 - 4 * (60 - 6));
 
+    // frame counts that cannot be represented once the dropped labels are added are rejected
+    ASSERT_THROW(Timecode(Framerate::FPS_5994DF, Frames(2147483647)), Timecode::ValueOutOfRange);
+
     // continuous stepping skips labels 00 to 03 of minutes 1 to 9 and does not skip at minute 10
     Timecode tc(Framerate::FPS_5994DF, "00:00:59;59");
     ++tc;

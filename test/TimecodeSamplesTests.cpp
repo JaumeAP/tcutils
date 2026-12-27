@@ -99,6 +99,13 @@ TEST_F(TimecodeSamplesTests, LastSampleInFrameRemainder)
                 Timecode tcNext = tc;
                 ++tcNext;
                 Samples nextFrameSamples  = tcNext.ToSamples(sr);
+                // the last frame of the day wraps to 00:00:00:00, so it has no last sample
+                if (nextFrameSamples.GetValue() == 0)
+                {
+                    ++tc;
+                    i++;
+                    continue;
+                }
                 Samples lastSampleInFrame = Samples(nextFrameSamples.GetValue() - 1);
                 TimecodeSamples tcSamples(framerate, tc.ToSamples(sr), sr);
                 TimecodeSamples tcSamplesLastSampleInFrame(framerate, lastSampleInFrame, sr);

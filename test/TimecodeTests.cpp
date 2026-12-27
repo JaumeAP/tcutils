@@ -202,9 +202,14 @@ TEST_F(TimecodeTests, UndefinedFramerateFrames)
     ASSERT_FALSE(Timecode(Framerate::UNDEFINED, Frames(-1)).IsValid());
     ASSERT_EQ(Timecode(Framerate::UNDEFINED, Frames(-1)).ToFrames().GetValue(), -1);
     // Negative frame counts below the sentinel are rejected, also at drop-frame framerates
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1799)));
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1798)));
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_24, Frames(-2)));
+    ASSERT_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1799)), Timecode::NegativeValues);
+    ASSERT_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1798)), Timecode::NegativeValues);
+    ASSERT_THROW(Timecode(Framerate::FPS_24, Frames(-2)), Timecode::NegativeValues);
+    // an unset timecode converts to the -1 sentinel, not to a negative count below it
+    ASSERT_EQ(Timecode(Framerate::FPS_24, Frames(-1)).ToFrames().GetValue(), -1);
+    ASSERT_EQ(Timecode(Framerate::FPS_2997DF, Frames(-1)).ToFrames().GetValue(), -1);
+    // frames need a framerate
+    ASSERT_THROW(Timecode(Framerate::UNDEFINED, Frames(5)), Timecode::ValueOutOfRange);
 }
 
 TEST_F(TimecodeTests, NonDrop5994)

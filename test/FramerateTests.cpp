@@ -89,6 +89,9 @@ TEST_F(FramerateTests, FromString)
     // clang-format on
 
     ASSERT_ANY_THROW(Framerate("59.94 Df"));
+    // an embedded NUL ends the C string but is not a match: the whole string is compared
+    ASSERT_ANY_THROW(Framerate(std::string("59.94\0DF", 8)));
+    ASSERT_ANY_THROW(Framerate(std::string("59.94\0", 6)));
     ASSERT_ANY_THROW(Framerate("59.94dF"));
     ASSERT_ANY_THROW(Framerate("XXX"));
     ASSERT_ANY_THROW(Framerate(""));
