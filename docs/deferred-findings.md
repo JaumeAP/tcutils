@@ -12,3 +12,4 @@ One line per finding, file first. The next change to that file fixes it.
 - `src/Timecode.cpp`: an unset timecode no longer round-trips through ToFrames and the Frames constructor, because the Frames constructor now rejects values below -1; make ToFrames of an unset timecode return -1 or document it.
 - `src/Framerate.cpp`: Debug assert in RowOf aborts on out-of-range enum values; decide between removing the assert and validating in the Framerate(Enum) constructor.
 - `test/TimecodeTests.cpp`: the "2 frames per minute" fact is restated in several comments and `(18 + 18) * 6 * 2 * 2` is duplicated in two tests; keep the count in Framerate.h only.
+- `include/tcutils/Framerate.h`: line 115 is 104 columns long; rewrap it to the 100-column limit used by the rest of the header.
