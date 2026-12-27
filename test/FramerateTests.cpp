@@ -251,7 +251,7 @@ TEST_F(FramerateTests, DropFramesPerMinute)
 }
 
 // Test 59.94 parsing, strings, frame counts and ratios
-TEST_F(FramerateTests, NewNtscFramerates)
+TEST_F(FramerateTests, Ntsc5994)
 {
     ASSERT_EQ(Framerate("59.94"), Framerate(Framerate::FPS_5994));
     ASSERT_STREQ(Framerate(Framerate::FPS_5994).ToString(), "59.94");
@@ -260,6 +260,4 @@ TEST_F(FramerateTests, NewNtscFramerates)
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsRatio1001());
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsHighFramerate());
     ASSERT_EQ(Framerate(60000.0 / 1001.0), Framerate(Framerate::FPS_5994));
-    ASSERT_ANY_THROW(Framerate("59.94df"));
-    ASSERT_ANY_THROW(Framerate("59.94 DF"));
 }

@@ -215,7 +215,7 @@ TEST_F(TimecodeTests, NonDrop5994)
     ASSERT_EQ(Timecode(Framerate::FPS_5994, Frames(216000)).ToString(), "01:00:00:00");
     ASSERT_EQ(Timecode(Framerate::FPS_5994, Frames(59)).ToString(), "00:00:00:59");
     ASSERT_EQ(Timecode(Framerate::FPS_5994, Frames(60)).ToString(), "00:00:01:00");
-    ASSERT_ANY_THROW(Timecode(Framerate::FPS_5994, "00:00:00;59"));
+    ASSERT_THROW(Timecode(Framerate::FPS_5994, "00:00:00;59"), Timecode::StringParseError);
 
     Timecode tc(Framerate::FPS_5994, Frames(0));
     for (int32_t f = 1; f <= 216000; ++f)

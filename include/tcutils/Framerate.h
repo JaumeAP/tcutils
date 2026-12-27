@@ -112,7 +112,7 @@ public:
     /**
      * @brief Construct from value in FPS and drop-frame indicator.
      * @param fps The framerate value in FPS.
-     * @param drop Whether to create a drop-frame Framerate (only for 29.97, 30 and 59.94).
+     * @param drop Whether to create a drop-frame Framerate (only for 29.97 and 30; other values throw).
      */
     explicit Framerate(double fps, bool drop);
 
