@@ -147,7 +147,8 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     int sf = 0;
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
-                        sf = 2;
+                        // 4 frames dropped per minute at 59.94DF, 2 at 29.97DF and 30DF
+                        sf = framerate.GetFrameCount() == 60 ? 4 : 2;
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)
                     {
@@ -620,9 +621,10 @@ TEST_F(TimecodeTests, IncDecOperators)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour,
-    // during 2 hours, for 2 df framerates, once going up, once going down
-    const int dropped = 18 * 6 * 2 * 2 * 2;
+    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
+    // 36 frames dropped every 10 minutes = 36 * 6 every hour for 59.94DF,
+    // during 2 hours, once going up, once going down
+    const int dropped = (18 + 18 + 36) * 6 * 2 * 2;
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -661,9 +663,10 @@ TEST_F(TimecodeTests, IncDecOperatorsContinue)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour,
-    // during 2 hours, for 2 df framerates, once going up, once going down
-    const int dropped = 18 * 6 * 2 * 2 * 2;
+    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
+    // 36 frames dropped every 10 minutes = 36 * 6 every hour for 59.94DF,
+    // during 2 hours, once going up, once going down
+    const int dropped = (18 + 18 + 36) * 6 * 2 * 2;
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -898,6 +901,7 @@ TEST_F(TimecodeTests, FromStringToSamples)
                               : framerate.IsDrop()            ? "00:00:01;00"
                                                               : "00:00:01:00";
         const char* str1Min = framerate.GetFrameCount() > 100 ? "00:01:00:000"
+                              : framerate.GetFrameCount() == 60 && framerate.IsDrop() ? "00:01:00;04"
                               : framerate.IsDrop()            ? "00:01:00;02"
                                                               : "00:01:00:00";
         ASSERT_EQ(Timecode(framerate, strZero).ToSamples(sr).GetValue(), 0);
