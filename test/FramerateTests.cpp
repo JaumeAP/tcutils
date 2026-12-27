@@ -259,6 +259,8 @@ TEST_F(FramerateTests, NewNtscFramerates)
     ASSERT_TRUE (Framerate(Framerate::FPS_5994DF).IsDrop());
     ASSERT_FALSE(Framerate(Framerate::FPS_5994).IsDrop());
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsRatio1001());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsHighFramerate());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994DF).IsHighFramerate());
 
     ASSERT_EQ(Framerate(60000.0 / 1001.0),       Framerate(Framerate::FPS_5994));
     ASSERT_EQ(Framerate(60000.0 / 1001.0, true), Framerate(Framerate::FPS_5994DF));

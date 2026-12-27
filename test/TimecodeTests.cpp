@@ -207,6 +207,18 @@ TEST_F(TimecodeTests, DropFrame5994)
     ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(3600)).ToString(),  "00:01:00;04");
     ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(3599)).ToString(),  "00:00:59;59");
     ASSERT_ANY_THROW(Timecode(Framerate::FPS_5994DF, "00:01:00;03"));
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, DAMFSeconds(60.0), RoundingMode::NEAREST).ToString(),
+              "00:01:00;04");
+    ASSERT_NEAR(Convert::ToDAMFSeconds(Framerate::FPS_5994DF,
+                                       Seconds(3600.0 * 1001.0 / 60000.0 + 1e-6))
+                    .GetValue(),
+                3604.0 / 60.0, 1e-5);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, DAMFSeconds(3602.0 / 60.0), RoundingMode::NEAREST).ToString(),
+              "00:01:00;04");
+    ASSERT_NEAR(Convert::ToDAMFSeconds(Framerate::FPS_5994DF,
+                                       Seconds(1800.0 * 1001.0 / 60000.0 + 1e-6))
+                    .GetValue(),
+                30.0, 1e-5);
     ASSERT_NO_THROW(Timecode(Framerate::FPS_5994DF, "00:10:00;00"));
 
     Timecode tc(Framerate::FPS_5994DF, Frames(0));
