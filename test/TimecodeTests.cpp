@@ -211,6 +211,10 @@ TEST_F(TimecodeTests, UndefinedFramerateFrames)
     ASSERT_EQ(Timecode(Framerate::FPS_2997DF, Frames(-1)).ToFrames().GetValue(), -1);
     // frames need a framerate
     ASSERT_THROW(Timecode(Framerate::UNDEFINED, Frames(5)), Timecode::ValueOutOfRange);
+    // a sample position beyond the int32 frame range is rejected, not wrapped
+    ASSERT_THROW(Timecode(Framerate::FPS_25, Samples(4200000000000LL), Samplerate(48000.0),
+                          RoundingMode::TRUNCATE),
+                 Timecode::ValueOutOfRange);
 }
 
 TEST_F(TimecodeTests, NonDrop5994)
