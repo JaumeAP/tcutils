@@ -218,6 +218,7 @@ TEST_F(FramerateTests, IterateFramerates)
                               Framerate::FPS_96,
                               Framerate::FPS_100,
                               Framerate::FPS_120,
+                              Framerate::FPS_5994,
                               Framerate::UNDEFINED};
 
     size_t i = 0;
@@ -237,4 +238,26 @@ TEST_F(FramerateTests, IterateFramerates)
     }
     ASSERT_EQ(framerates[i], Framerate::UNDEFINED);
 #endif
+}
+
+// Test drop-frame counts per minute
+TEST_F(FramerateTests, DropFramesPerMinute)
+{
+    ASSERT_EQ(Framerate(Framerate::FPS_2997DF).GetDropFramesPerMinute(), 2);
+    ASSERT_EQ(Framerate(Framerate::FPS_30DF).GetDropFramesPerMinute(), 2);
+    ASSERT_EQ(Framerate(Framerate::FPS_25).GetDropFramesPerMinute(), 0);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994).GetDropFramesPerMinute(), 0);
+    ASSERT_EQ(Framerate(Framerate::UNDEFINED).GetDropFramesPerMinute(), 0);
+}
+
+// Test 59.94 parsing, strings, frame counts and ratios
+TEST_F(FramerateTests, Ntsc5994)
+{
+    ASSERT_EQ(Framerate("59.94"), Framerate(Framerate::FPS_5994));
+    ASSERT_STREQ(Framerate(Framerate::FPS_5994).ToString(), "59.94");
+    ASSERT_EQ(Framerate(Framerate::FPS_5994).GetFrameCount(), 60);
+    ASSERT_FALSE(Framerate(Framerate::FPS_5994).IsDrop());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsRatio1001());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsHighFramerate());
+    ASSERT_EQ(Framerate(60000.0 / 1001.0), Framerate(Framerate::FPS_5994));
 }

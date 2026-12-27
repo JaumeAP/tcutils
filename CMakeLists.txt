@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19.2)
-project(tcutils VERSION 1.3.0 LANGUAGES "CXX")
+project(tcutils VERSION 1.4.0 LANGUAGES "CXX")
 
 if (NOT CMAKE_CXX_STANDARD)
     set(CMAKE_CXX_STANDARD 11)

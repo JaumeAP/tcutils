@@ -32,53 +32,85 @@
 #include <stdexcept>
 #include <tcutils/Framerate.h>
 
-#include "DropFrameHelpers.h"
-
 using namespace Dolby::TcUtils;
 
 namespace
 {
+    // One row per framerate. The row is found by its enum value, not by its position.
+    struct Row
+    {
+        Framerate::Enum value;
+        const char* name;
+        int frameCount;
+        int dropPerMinute;
+        bool ratio1001;
+        bool highRate;
+        double fps;
+    };
+
+    const Row rows[] = {
+        {Framerate::UNDEFINED, "", 0, 0, false, false, 0.0},
+        {Framerate::FPS_23976, "23.976", 24, 0, true, false, 23.976},
+        {Framerate::FPS_24, "24", 24, 0, false, false, 24.0},
+        {Framerate::FPS_25, "25", 25, 0, false, false, 25.0},
+        {Framerate::FPS_2997, "29.97", 30, 0, true, false, 29.97},
+        {Framerate::FPS_2997DF, "29.97df", 30, 2, true, false, 29.97},
+        {Framerate::FPS_30, "30", 30, 0, false, false, 30.0},
+        {Framerate::FPS_30DF, "30df", 30, 2, false, false, 30.0},
+        {Framerate::FPS_48, "48", 48, 0, false, true, 48.0},
+        {Framerate::FPS_50, "50", 50, 0, false, true, 50.0},
+        {Framerate::FPS_60, "60", 60, 0, false, true, 60.0},
+        {Framerate::FPS_96, "96", 96, 0, false, true, 96.0},
+        {Framerate::FPS_100, "100", 100, 0, false, true, 100.0},
+        {Framerate::FPS_120, "120", 120, 0, false, true, 120.0},
+        {Framerate::FPS_5994, "59.94", 60, 0, true, true, 60000.0 / 1001.0},
+    };
+
+    static_assert(static_cast<int>(sizeof(rows) / sizeof(rows[0])) == Framerate::COUNT + 1,
+                  "framerate table must have one row per enum value");
+
+    // Accepted spellings. Exactly these strings are accepted; nothing is normalised.
+    struct Spelling
+    {
+        const char* text;
+        Framerate::Enum value;
+    };
+
+    // Accepted spellings besides the canonical row names. Exactly these are accepted.
+    const Spelling aliases[] = {
+        {"29.97DF", Framerate::FPS_2997DF},
+        {"29.97 df", Framerate::FPS_2997DF},
+        {"29.97 DF", Framerate::FPS_2997DF},
+        {"30DF", Framerate::FPS_30DF},
+        {"30 df", Framerate::FPS_30DF},
+        {"30 DF", Framerate::FPS_30DF},
+    };
+
+    const Row& RowOf(Framerate::Enum value)
+    {
+        for (const Row& row : rows)
+        {
+            if (row.value == value)
+                return row;
+        }
+        // Only UNDEFINED and COUNT may reach this point; any other value must have a row.
+        assert(value == Framerate::UNDEFINED || value == Framerate::COUNT);
+        return rows[0];
+    }
+
     Framerate::Enum ToEnum(const char* str)
     {
-        if (std::strcmp("23.976", str) == 0)
-            return Framerate::FPS_23976;
-        if (std::strcmp("24", str) == 0)
-            return Framerate::FPS_24;
-        if (std::strcmp("25", str) == 0)
-            return Framerate::FPS_25;
-        if (std::strcmp("29.97", str) == 0)
-            return Framerate::FPS_2997;
-        if (std::strcmp("29.97df", str) == 0)
-            return Framerate::FPS_2997DF;
-        if (std::strcmp("29.97DF", str) == 0)
-            return Framerate::FPS_2997DF;
-        if (std::strcmp("29.97 df", str) == 0)
-            return Framerate::FPS_2997DF;
-        if (std::strcmp("29.97 DF", str) == 0)
-            return Framerate::FPS_2997DF;
-        if (std::strcmp("30", str) == 0)
-            return Framerate::FPS_30;
-        if (std::strcmp("30df", str) == 0)
-            return Framerate::FPS_30DF;
-        if (std::strcmp("30DF", str) == 0)
-            return Framerate::FPS_30DF;
-        if (std::strcmp("30 df", str) == 0)
-            return Framerate::FPS_30DF;
-        if (std::strcmp("30 DF", str) == 0)
-            return Framerate::FPS_30DF;
-        if (std::strcmp("48", str) == 0)
-            return Framerate::FPS_48;
-        if (std::strcmp("50", str) == 0)
-            return Framerate::FPS_50;
-        if (std::strcmp("60", str) == 0)
-            return Framerate::FPS_60;
-        if (std::strcmp("96", str) == 0)
-            return Framerate::FPS_96;
-        if (std::strcmp("100", str) == 0)
-            return Framerate::FPS_100;
-        if (std::strcmp("120", str) == 0)
-            return Framerate::FPS_120;
-
+        // Row 0 (UNDEFINED) has an empty name and is skipped.
+        for (std::size_t i = 1; i < sizeof(rows) / sizeof(rows[0]); ++i)
+        {
+            if (std::strcmp(rows[i].name, str) == 0)
+                return rows[i].value;
+        }
+        for (const Spelling& spelling : aliases)
+        {
+            if (std::strcmp(spelling.text, str) == 0)
+                return spelling.value;
+        }
         throw Framerate::StringParseError();
     }
 
@@ -90,37 +122,14 @@ namespace
 
     Framerate::Enum ToEnum(double value, bool isDrop)
     {
-        if (isDrop)
+        for (const Row& row : rows)
         {
-            if (isNear(value, 29.97))
-                return Framerate::FPS_2997DF;
-            if (isNear(value, 30.0))
-                return Framerate::FPS_30DF;
-            throw std::runtime_error("unsupported drop framerate");
+            if (row.value == Framerate::UNDEFINED)
+                continue;
+            if ((row.dropPerMinute > 0) == isDrop && isNear(value, row.fps))
+                return row.value;
         }
-        if (isNear(value, 23.976))
-            return Framerate::FPS_23976;
-        if (isNear(value, 24))
-            return Framerate::FPS_24;
-        if (isNear(value, 25))
-            return Framerate::FPS_25;
-        if (isNear(value, 29.97))
-            return Framerate::FPS_2997;
-        if (isNear(value, 30))
-            return Framerate::FPS_30;
-        if (isNear(value, 48))
-            return Framerate::FPS_48;
-        if (isNear(value, 50))
-            return Framerate::FPS_50;
-        if (isNear(value, 60))
-            return Framerate::FPS_60;
-        if (isNear(value, 96))
-            return Framerate::FPS_96;
-        if (isNear(value, 100))
-            return Framerate::FPS_100;
-        if (isNear(value, 120))
-            return Framerate::FPS_120;
-        throw std::runtime_error("unsupported framerate");
+        throw std::runtime_error(isDrop ? "unsupported drop framerate" : "unsupported framerate");
     }
 
 }
@@ -147,78 +156,17 @@ Framerate::Framerate(double value, bool isDrop)
 
 int Framerate::GetFrameCount() const
 {
-    switch (mValue)
-    {
-        case UNDEFINED:
-            return 0;
-        case FPS_23976:
-            return 24;
-        case FPS_24:
-            return 24;
-        case FPS_25:
-            return 25;
-        case FPS_2997:
-            return 30;
-        case FPS_2997DF:
-            return 30;
-        case FPS_30:
-            return 30;
-        case FPS_30DF:
-            return 30;
-        case FPS_48:
-            return 48;
-        case FPS_50:
-            return 50;
-        case FPS_60:
-            return 60;
-        case FPS_96:
-            return 96;
-        case FPS_100:
-            return 100;
-        case FPS_120:
-            return 120;
-        case COUNT:
-            return 0;
-    }
-    return 0;
+    return RowOf(mValue).frameCount;
+}
+
+int Framerate::GetDropFramesPerMinute() const
+{
+    return RowOf(mValue).dropPerMinute;
 }
 
 const char* Framerate::ToString() const
 {
-    switch (mValue)
-    {
-        case UNDEFINED:
-            return "";
-        case FPS_23976:
-            return "23.976";
-        case FPS_24:
-            return "24";
-        case FPS_25:
-            return "25";
-        case FPS_2997:
-            return "29.97";
-        case FPS_2997DF:
-            return "29.97df";
-        case FPS_30:
-            return "30";
-        case FPS_30DF:
-            return "30df";
-        case FPS_48:
-            return "48";
-        case FPS_50:
-            return "50";
-        case FPS_60:
-            return "60";
-        case FPS_96:
-            return "96";
-        case FPS_100:
-            return "100";
-        case FPS_120:
-            return "120";
-        case COUNT:
-            return "";
-    }
-    return "";
+    return RowOf(mValue).name;
 }
 
 bool Framerate::IsDefined() const
@@ -228,51 +176,17 @@ bool Framerate::IsDefined() const
 
 bool Framerate::IsDrop() const
 {
-    return mValue == FPS_2997DF || mValue == FPS_30DF;
+    return GetDropFramesPerMinute() > 0;
 }
 
 bool Framerate::IsHighFramerate() const
 {
-    return mValue == FPS_48 || mValue == FPS_50 || mValue == FPS_60 || mValue == FPS_96 ||
-           mValue == FPS_100 || mValue == FPS_120;
+    return RowOf(mValue).highRate;
 }
 
 bool Framerate::IsRatio1001() const
 {
-    switch (mValue)
-    {
-        case UNDEFINED:
-            return false;
-        case FPS_23976:
-            return true;
-        case FPS_24:
-            return false;
-        case FPS_25:
-            return false;
-        case FPS_2997:
-            return true;
-        case FPS_2997DF:
-            return true;
-        case FPS_30:
-            return false;
-        case FPS_30DF:
-            return false;
-        case FPS_48:
-            return false;
-        case FPS_50:
-            return false;
-        case FPS_60:
-            return false;
-        case FPS_96:
-            return false;
-        case FPS_100:
-            return false;
-        case FPS_120:
-            return false;
-        case COUNT:
-            return false;
-    }
-    return false;
+    return RowOf(mValue).ratio1001;
 }
 
 double Framerate::ApplyRatio(double value) const

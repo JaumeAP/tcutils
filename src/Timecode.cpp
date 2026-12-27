@@ -69,11 +69,18 @@ namespace
 {
     // Local helper functions
 
+    // A label that does not exist in drop-frame timecode: the first frames of a minute that is not
+    // a multiple of ten are skipped.
+    bool IsSkippedLabel(Framerate framerate, int minutes, int seconds, int frames)
+    {
+        return framerate.IsDrop() && seconds == 0 && frames >= 0 &&
+               frames < framerate.GetDropFramesPerMinute() && (minutes % 10) != 0;
+    }
+
     int SkipDropFrames(Framerate framerate, int minutes, int seconds, int frames)
     {
-        return (framerate.IsDrop() && seconds == 0 && (frames == 0 || frames == 1) &&
-                (minutes % 10) != 0)
-                   ? 2
+        return IsSkippedLabel(framerate, minutes, seconds, frames)
+                   ? framerate.GetDropFramesPerMinute()
                    : frames;
     }
 
@@ -209,6 +216,12 @@ namespace
 
 Timecode::TimeParameters::TimeParameters(Framerate framerate, int32_t framesCountingDroppedFrames)
 {
+    // -1 is the sentinel for "not set"; any other negative frame count is invalid. Checked here,
+    // before any arithmetic, because the constructor arguments may be evaluated in any order.
+    if (framesCountingDroppedFrames < -1)
+    {
+        throw NegativeValues();
+    }
     if (framesCountingDroppedFrames == -1)
     {
         mHours   = -1;
@@ -259,8 +272,7 @@ Timecode::Timecode(Framerate framerate,
     {
         throw ValueOutOfRange();
     }
-    if (mFramerate.IsDrop() && mSeconds == 0 && (mFrames == 0 || mFrames == 1) &&
-        (mMinutes % 10) != 0)
+    if (IsSkippedLabel(mFramerate, mMinutes, mSeconds, mFrames))
     {
         throw InvalidDropFrame();
     }
@@ -270,8 +282,9 @@ Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
 : Timecode(
       frames.GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
-                               framerate.IsDrop() || frames.GetValue() == -1
-                                   ? frames.GetValue() + dropFramesToAddForFrames(frames.GetValue())
+                               framerate.IsDrop() && frames.GetValue() >= 0
+                                   ? frames.GetValue() +
+                                         dropFramesToAddForFrames(frames.GetValue(), framerate)
                                    : frames.GetValue()),
       wrapMode)
 {
@@ -450,7 +463,7 @@ Frames Timecode::ToFrames() const
     if (mFramerate.IsDrop())
     {
         const int32_t mins = mHours * 60 + mMinutes;
-        return Frames(frames - dropFramesToRemoveForMinutes(mins));
+        return Frames(frames - dropFramesToRemoveForMinutes(mins, mFramerate));
     }
     return Frames(frames);
 }
@@ -546,10 +559,9 @@ Timecode& Timecode::operator++()
             }
         }
     }
-    if (mFramerate.IsDrop() && (mFrames == 0 || mFrames == 1) && mSeconds == 0 &&
-        (mMinutes % 10) != 0)
+    if (IsSkippedLabel(mFramerate, mMinutes, mSeconds, mFrames))
     {
-        mFrames = 2;
+        mFrames = mFramerate.GetDropFramesPerMinute();
     }
     return *this;
 }
@@ -562,8 +574,7 @@ Timecode& Timecode::operator--()
         throw std::runtime_error("Can't go below frame zero in continuous mode");
     }
     mFrames--;
-    if (mFramerate.IsDrop() && (mFrames == 0 || mFrames == 1) && mSeconds == 0 &&
-        (mMinutes % 10) != 0)
+    if (IsSkippedLabel(mFramerate, mMinutes, mSeconds, mFrames))
     {
         mFrames = -1;
     }

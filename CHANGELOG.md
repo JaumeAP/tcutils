@@ -1,3 +1,7 @@
+# 1.4.0
+
+- Added framerate 59.94.
+
 # 1.3.0
 
 - PRAU-6084: TimecodeSubframes rounds to nearest subframe.

@@ -147,7 +147,8 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     int sf = 0;
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
-                        sf = 2;
+                        // 2 frames dropped per minute at 29.97DF and 30DF
+                        sf = framerate.GetDropFramesPerMinute();
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)
                     {
@@ -196,6 +197,40 @@ TEST_F(TimecodeTests, FramesToTimecodeSymmetry)
 }
 
 // Test conversion to string
+TEST_F(TimecodeTests, UndefinedFramerateFrames)
+{
+    // Frames(-1) with UNDEFINED stays the -1 sentinel: no drop frames are added
+    ASSERT_FALSE(Timecode(Framerate::UNDEFINED, Frames(-1)).IsValid());
+    ASSERT_EQ(Timecode(Framerate::UNDEFINED, Frames(-1)).ToFrames().GetValue(), -1);
+    // Negative frame counts below the sentinel are rejected, also at drop-frame framerates
+    ASSERT_ANY_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1799)));
+    ASSERT_ANY_THROW(Timecode(Framerate::FPS_2997DF, Frames(-1798)));
+    ASSERT_ANY_THROW(Timecode(Framerate::FPS_24, Frames(-2)));
+}
+
+TEST_F(TimecodeTests, NonDrop5994)
+{
+    // 59.94 is non drop-frame: 60 frames per second, one hour is 216000 frames
+    ASSERT_EQ(Timecode(Framerate::FPS_5994, "01:00:00:00").ToFrames().GetValue(), 216000);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994, Frames(216000)).ToString(), "01:00:00:00");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994, Frames(59)).ToString(), "00:00:00:59");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994, Frames(60)).ToString(), "00:00:01:00");
+    ASSERT_THROW(Timecode(Framerate::FPS_5994, "00:00:00;59"), Timecode::StringParseError);
+
+    Timecode tc(Framerate::FPS_5994, Frames(0));
+    for (int32_t f = 1; f <= 216000; ++f)
+    {
+        ++tc;
+        ASSERT_EQ(tc.ToFrames().GetValue(), f);
+    }
+    ASSERT_EQ(tc.ToString(), "01:00:00:00");
+    for (int32_t f = 215999; f >= 0; --f)
+    {
+        --tc;
+        ASSERT_EQ(tc.ToFrames().GetValue(), f);
+    }
+}
+
 TEST_F(TimecodeTests, ToString)
 {
     for (auto framerate : Framerate::values())
@@ -581,9 +616,9 @@ TEST_F(TimecodeTests, IncDecOperators)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour,
-    // during 2 hours, for 2 df framerates, once going up, once going down
-    const int dropped = 18 * 6 * 2 * 2 * 2;
+    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
+    // during 2 hours, once going up, once going down
+    const int dropped = (18 + 18) * 6 * 2 * 2;
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -622,9 +657,9 @@ TEST_F(TimecodeTests, IncDecOperatorsContinue)
 
     // make sure the operation got executed as often as expected:
 
-    // 18 frames dropped every 10 minutes = 18 * 6 every hour,
-    // during 2 hours, for 2 df framerates, once going up, once going down
-    const int dropped = 18 * 6 * 2 * 2 * 2;
+    // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
+    // during 2 hours, once going up, once going down
+    const int dropped = (18 + 18) * 6 * 2 * 2;
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
