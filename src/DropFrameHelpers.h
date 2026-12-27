@@ -31,26 +31,21 @@
 
 namespace
 {
-    // Drop-frame helpers. A drop-frame framerate drops dropFramesPerMinute frames at every minute
-    // boundary, except every tenth minute: 2 for 29.97DF and 30DF, 4 for 59.94DF.
-    // A 10 minute block has 60 * framesPerTimecodeSecond * 10 - 9 * dropped frames
-    // (17982 for 29.97DF, 35964 for 59.94DF); a minute has 60 * framesPerTimecodeSecond - dropped.
-
-    inline int32_t dropFramesPerMinute(const Dolby::TcUtils::Framerate& framerate)
-    {
-        return framerate.GetFrameCount() == 60 ? 4 : 2;
-    }
+    // Drop-frame helpers. The drop count per minute comes from the framerate
+    // (2 for 29.97DF and 30DF, 4 for 59.94DF); every tenth minute is not dropped.
+    // A 10 minute block holds 10 * 60 * frameCount - 9 * drop frames,
+    // a minute holds 60 * frameCount - drop frames.
 
     inline int32_t dropFramesToRemoveForMinutes(const int32_t mins,
                                                 const Dolby::TcUtils::Framerate& framerate)
     {
-        return dropFramesPerMinute(framerate) * (mins - mins / 10);
+        return framerate.GetDropFramesPerMinute() * (mins - mins / 10);
     }
 
     inline int32_t dropFramesToAddForFrames(const int32_t frames,
                                             const Dolby::TcUtils::Framerate& framerate)
     {
-        const int32_t drop            = dropFramesPerMinute(framerate);
+        const int32_t drop            = framerate.GetDropFramesPerMinute();
         const int32_t framesPerMin    = 60 * framerate.GetFrameCount();
         const int32_t framesPer10Mins = 10 * framesPerMin - 9 * drop;
         const int32_t numBlocks10mins = frames / framesPer10Mins;

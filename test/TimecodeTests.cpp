@@ -148,7 +148,7 @@ TEST_F(TimecodeTests, ToFramesSymmetry)
                     if (framerate.IsDrop() && s == 0 && (m % 10) != 0)
                     {
                         // 4 frames dropped per minute at 59.94DF, 2 at 29.97DF and 30DF
-                        sf = framerate.GetFrameCount() == 60 ? 4 : 2;
+                        sf = framerate.GetDropFramesPerMinute();
                     }
                     for (int f = sf; f < framerate.GetFrameCount(); f++)
                     {
@@ -197,6 +197,13 @@ TEST_F(TimecodeTests, FramesToTimecodeSymmetry)
 }
 
 // Test conversion to string
+TEST_F(TimecodeTests, UndefinedFramerateFrames)
+{
+    // Frames(-1) with UNDEFINED stays the -1 sentinel: no drop frames are added
+    ASSERT_FALSE(Timecode(Framerate::UNDEFINED, Frames(-1)).IsValid());
+    ASSERT_EQ(Timecode(Framerate::UNDEFINED, Frames(-1)).ToFrames().GetValue(), -1);
+}
+
 TEST_F(TimecodeTests, DropFrame5994)
 {
     // 59.94DF drops 4 frames per minute, except every tenth minute
@@ -901,7 +908,7 @@ TEST_F(TimecodeTests, FromStringToSamples)
                               : framerate.IsDrop()            ? "00:00:01;00"
                                                               : "00:00:01:00";
         const char* str1Min = framerate.GetFrameCount() > 100 ? "00:01:00:000"
-                              : framerate.GetFrameCount() == 60 && framerate.IsDrop() ? "00:01:00;04"
+                              : framerate.GetDropFramesPerMinute() == 4 ? "00:01:00;04"
                               : framerate.IsDrop()            ? "00:01:00;02"
                                                               : "00:01:00:00";
         ASSERT_EQ(Timecode(framerate, strZero).ToSamples(sr).GetValue(), 0);

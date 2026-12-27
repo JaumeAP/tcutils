@@ -241,6 +241,17 @@ TEST_F(FramerateTests, IterateFramerates)
 #endif
 }
 
+// Test drop-frame counts per minute
+TEST_F(FramerateTests, DropFramesPerMinute)
+{
+    ASSERT_EQ(Framerate(Framerate::FPS_2997DF).GetDropFramesPerMinute(), 2);
+    ASSERT_EQ(Framerate(Framerate::FPS_30DF).GetDropFramesPerMinute(), 2);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetDropFramesPerMinute(), 4);
+    ASSERT_EQ(Framerate(Framerate::FPS_25).GetDropFramesPerMinute(), 0);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994).GetDropFramesPerMinute(), 0);
+    ASSERT_EQ(Framerate(Framerate::UNDEFINED).GetDropFramesPerMinute(), 0);
+}
+
 // Test 59.94 and 59.94DF parsing, strings, frame counts and ratios
 TEST_F(FramerateTests, NewNtscFramerates)
 {

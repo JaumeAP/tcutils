@@ -113,7 +113,7 @@ public:
     /**
      * @brief Construct from value in FPS and drop-frame indicator.
      * @param fps The framerate value in FPS.
-     * @param drop Whether to create a drop-frame Framerate (only for 29.97 and 30).
+     * @param drop Whether to create a drop-frame Framerate (only for 29.97, 30 and 59.94).
      */
     explicit Framerate(double fps, bool drop);
 
@@ -147,9 +147,13 @@ public:
 
     /** @brief Whether this framerate is a drop-frame framerate. */
     bool IsDrop() const;
+    /** @brief Frames dropped at each minute boundary, except every tenth minute: 2 for 29.97DF and
+     * 30DF, 4 for 59.94DF, 0 for non drop-frame framerates. */
+    int GetDropFramesPerMinute() const;
     /** @brief Whether this framerate is an NTSC 1000/1001 framerate (23.976 and 29.97) */
     bool IsRatio1001() const;
-    /** @brief Whether this framerate is a high framerate (double and quadruple of 24,25,30 fps) */
+    /** @brief Whether this framerate is a high framerate (double and quadruple of 24,25,30 fps, and
+     * 59.94 and 59.94DF) */
     bool IsHighFramerate() const;
 
     /** @brief Multiply value with 1000/1001 for NTSC 1000/1001 framerates, else leave untouched.
