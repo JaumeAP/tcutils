@@ -162,7 +162,8 @@ namespace
         const double framesPerSample =
             static_cast<double>(framerate.GetFrameCount()) / samplerate.GetValue();
         const double framesCount = dsamples * framesPerSample;
-        if (!(framesCount <= static_cast<double>(std::numeric_limits<int32_t>::max())))
+        // Strict: the NEAREST branch below uses frames + 1, which must still fit int32.
+        if (!(framesCount < static_cast<double>(std::numeric_limits<int32_t>::max())))
         {
             throw Timecode::ValueOutOfRange();
         }
