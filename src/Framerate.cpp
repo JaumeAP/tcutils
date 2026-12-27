@@ -172,7 +172,8 @@ const char* Framerate::ToString() const
 
 bool Framerate::IsDefined() const
 {
-    return mValue != UNDEFINED;
+    // An out-of-range value has no row, so it has no frame count and is not defined.
+    return RowOf(mValue).frameCount != 0;
 }
 
 bool Framerate::IsDrop() const

@@ -58,7 +58,7 @@ DAMFSeconds Convert::ToDAMFSeconds(Framerate framerate, Seconds seconds)
     double t = framerate.ApplyRatio(seconds.GetValue());
     if (framerate.IsDrop())
     {
-        const int32_t frames = static_cast<int32_t>(wholeFrames(t * framerate.GetFrameCount()));
+        const int64_t frames = wholeFrames(t * framerate.GetFrameCount());
         t += static_cast<double>(dropFramesToAddForFrames(frames, framerate)) /
              static_cast<double>(framerate.GetFrameCount());
     }

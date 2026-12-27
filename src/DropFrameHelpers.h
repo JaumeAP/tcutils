@@ -58,7 +58,7 @@ namespace
 
     // Computed in 64 bits: the result is the number of dropped frames for a frame count near the
     // int32 limit, and the caller checks it against that limit.
-    inline int64_t dropFramesToAddForFrames(const int32_t frames,
+    inline int64_t dropFramesToAddForFrames(const int64_t frames,
                                             const Dolby::TcUtils::Framerate& framerate)
     {
         const int64_t drop              = framerate.GetDropFramesPerMinute();
