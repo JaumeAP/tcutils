@@ -150,27 +150,32 @@ namespace
 
     Frames CalculateFrames(Framerate framerate, Seconds seconds, RoundingMode roundingMode)
     {
-        if (framerate == Framerate::UNDEFINED || seconds.GetValue() < 0.0)
+        // !(x >= 0.0) also rejects NaN, which compares false with everything.
+        if (framerate == Framerate::UNDEFINED || !(seconds.GetValue() >= 0.0))
         {
             return Frames(-1);
         }
 
         const double secondsRatioAdjusted = framerate.ApplyRatio(seconds.GetValue());
+        const double framesCount = secondsRatioAdjusted * framerate.GetFrameCount();
+        // Checked before any rounding, so the narrowing to int32 cannot wrap.
+        if (!(framesCount <= static_cast<double>(std::numeric_limits<int32_t>::max())))
+        {
+            throw Timecode::ValueOutOfRange();
+        }
 
         switch (roundingMode)
         {
             case RoundingMode::NEAREST:
             {
-                return Frames(static_cast<int32_t>(
-                    std::lround(secondsRatioAdjusted * framerate.GetFrameCount())));
+                return Frames(static_cast<int32_t>(std::round(framesCount)));
             }
             case RoundingMode::TRUNCATE:
             {
                 // Due to rounding errors, going from Timecode to seconds and back can leave us one
                 // frame early; wholeFrames takes such a count as the whole frame it is within
                 // rounding error of, which keeps this function symmetrical.
-                return Frames(static_cast<int32_t>(
-                    wholeFrames(secondsRatioAdjusted * framerate.GetFrameCount())));
+                return Frames(static_cast<int32_t>(wholeFrames(framesCount)));
             }
             default:
                 assert(false);
@@ -183,7 +188,8 @@ namespace
                                                  DAMFSeconds seconds,
                                                  RoundingMode roundingMode)
     {
-        if (framerate == Framerate::UNDEFINED || seconds.GetValue() < 0.0)
+        // !(x >= 0.0) also rejects NaN, which compares false with everything.
+        if (framerate == Framerate::UNDEFINED || !(seconds.GetValue() >= 0.0))
         {
             return -1;
         }
