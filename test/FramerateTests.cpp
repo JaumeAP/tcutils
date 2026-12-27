@@ -52,6 +52,8 @@ TEST_F(FramerateTests, ToString)
     ASSERT_STREQ(Framerate(Framerate::FPS_96).ToString(),     "96");
     ASSERT_STREQ(Framerate(Framerate::FPS_100).ToString(),    "100");
     ASSERT_STREQ(Framerate(Framerate::FPS_120).ToString(),    "120");
+    ASSERT_STREQ(Framerate(Framerate::FPS_5994).ToString(),   "59.94");
+    ASSERT_STREQ(Framerate(Framerate::FPS_5994DF).ToString(), "59.94df");
     ASSERT_STREQ(Framerate(Framerate::UNDEFINED).ToString(),  "");
     // clang-format on
 }
@@ -79,6 +81,11 @@ TEST_F(FramerateTests, FromString)
     ASSERT_EQ(Framerate("96"),       Framerate(Framerate::FPS_96));
     ASSERT_EQ(Framerate("100"),      Framerate(Framerate::FPS_100));
     ASSERT_EQ(Framerate("120"),      Framerate(Framerate::FPS_120));
+    ASSERT_EQ(Framerate("59.94"),    Framerate(Framerate::FPS_5994));
+    ASSERT_EQ(Framerate("59.94df"),  Framerate(Framerate::FPS_5994DF));
+    ASSERT_EQ(Framerate("59.94DF"),  Framerate(Framerate::FPS_5994DF));
+    ASSERT_EQ(Framerate("59.94 df"), Framerate(Framerate::FPS_5994DF));
+    ASSERT_EQ(Framerate("59.94 DF"), Framerate(Framerate::FPS_5994DF));
     // clang-format on
 
     ASSERT_ANY_THROW(Framerate("XXX"));
@@ -102,6 +109,8 @@ TEST_F(FramerateTests, GetEnum)
     ASSERT_EQ(Framerate(Framerate::FPS_96)     .GetEnum(), Framerate::FPS_96);
     ASSERT_EQ(Framerate(Framerate::FPS_100)    .GetEnum(), Framerate::FPS_100);
     ASSERT_EQ(Framerate(Framerate::FPS_120)    .GetEnum(), Framerate::FPS_120);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994)   .GetEnum(), Framerate::FPS_5994);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994DF) .GetEnum(), Framerate::FPS_5994DF);
     // clang-format on
     ASSERT_EQ(Framerate().GetEnum(), Framerate::UNDEFINED);
 }
@@ -129,6 +138,9 @@ TEST_F(FramerateTests, FromFpsDoubleAndDropBool)
     ASSERT_EQ(Framerate(96,         false), Framerate(Framerate::FPS_96));
     ASSERT_EQ(Framerate(100,        false), Framerate(Framerate::FPS_100));
     ASSERT_EQ(Framerate(120,        false), Framerate(Framerate::FPS_120));
+    ASSERT_EQ(Framerate(59.94,      false), Framerate(Framerate::FPS_5994));
+    ASSERT_EQ(Framerate(59.94,      true),  Framerate(Framerate::FPS_5994DF));
+    ASSERT_EQ(Framerate(60000.0 / 1001.0, true), Framerate(Framerate::FPS_5994DF));
     // clang-format on
 }
 
@@ -149,6 +161,8 @@ TEST_F(FramerateTests, GetFrameCount)
     ASSERT_EQ(Framerate(Framerate::FPS_96)    .GetFrameCount(), 96);
     ASSERT_EQ(Framerate(Framerate::FPS_100)   .GetFrameCount(), 100);
     ASSERT_EQ(Framerate(Framerate::FPS_120)   .GetFrameCount(), 120);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994)  .GetFrameCount(), 60);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetFrameCount(), 60);
     ASSERT_EQ(Framerate(Framerate::UNDEFINED) .GetFrameCount(), 0);
     // clang-format on
 }
@@ -170,6 +184,8 @@ TEST_F(FramerateTests, IsRatio1001)
     ASSERT_FALSE(Framerate(Framerate::FPS_96)    .IsRatio1001());
     ASSERT_FALSE(Framerate(Framerate::FPS_100)   .IsRatio1001());
     ASSERT_FALSE(Framerate(Framerate::FPS_120)   .IsRatio1001());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994)  .IsRatio1001());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994DF).IsRatio1001());
     ASSERT_FALSE(Framerate(Framerate::UNDEFINED) .IsRatio1001());
     // clang-format on
 }
@@ -191,6 +207,8 @@ TEST_F(FramerateTests, IsDrop)
     ASSERT_FALSE(Framerate(Framerate::FPS_96)     .IsDrop());
     ASSERT_FALSE(Framerate(Framerate::FPS_100)    .IsDrop());
     ASSERT_FALSE(Framerate(Framerate::FPS_120)    .IsDrop());
+    ASSERT_FALSE(Framerate(Framerate::FPS_5994)   .IsDrop());
+    ASSERT_TRUE (Framerate(Framerate::FPS_5994DF) .IsDrop());
     ASSERT_FALSE(Framerate(Framerate::UNDEFINED)  .IsDrop());
     // clang-format on
 }
@@ -219,6 +237,7 @@ TEST_F(FramerateTests, IterateFramerates)
                               Framerate::FPS_100,
                               Framerate::FPS_120,
                               Framerate::FPS_5994,
+                              Framerate::FPS_5994DF,
                               Framerate::UNDEFINED};
 
     size_t i = 0;
@@ -247,6 +266,7 @@ TEST_F(FramerateTests, DropFramesPerMinute)
     ASSERT_EQ(Framerate(Framerate::FPS_30DF).GetDropFramesPerMinute(), 2);
     ASSERT_EQ(Framerate(Framerate::FPS_25).GetDropFramesPerMinute(), 0);
     ASSERT_EQ(Framerate(Framerate::FPS_5994).GetDropFramesPerMinute(), 0);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetDropFramesPerMinute(), 4);
     ASSERT_EQ(Framerate(Framerate::UNDEFINED).GetDropFramesPerMinute(), 0);
 }
 
@@ -260,4 +280,19 @@ TEST_F(FramerateTests, Ntsc5994)
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsRatio1001());
     ASSERT_TRUE (Framerate(Framerate::FPS_5994).IsHighFramerate());
     ASSERT_EQ(Framerate(60000.0 / 1001.0), Framerate(Framerate::FPS_5994));
+}
+
+// Test 59.94 drop-frame parsing, strings, frame counts, drop counts and ratios
+TEST_F(FramerateTests, Ntsc5994Drop)
+{
+    ASSERT_EQ(Framerate("59.94df"), Framerate(Framerate::FPS_5994DF));
+    ASSERT_STREQ(Framerate(Framerate::FPS_5994DF).ToString(), "59.94df");
+    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetFrameCount(), 60);
+    ASSERT_EQ(Framerate(Framerate::FPS_5994DF).GetDropFramesPerMinute(), 4);
+    ASSERT_TRUE(Framerate(Framerate::FPS_5994DF).IsDrop());
+    ASSERT_TRUE(Framerate(Framerate::FPS_5994DF).IsRatio1001());
+    ASSERT_TRUE(Framerate(Framerate::FPS_5994DF).IsHighFramerate());
+    ASSERT_EQ(Framerate(60000.0 / 1001.0, true), Framerate(Framerate::FPS_5994DF));
+    ASSERT_ANY_THROW(Framerate("59.94 Df"));
+    ASSERT_ANY_THROW(Framerate("59.94dF"));
 }

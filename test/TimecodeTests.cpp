@@ -231,6 +231,37 @@ TEST_F(TimecodeTests, NonDrop5994)
     }
 }
 
+TEST_F(TimecodeTests, DropFrame5994)
+{
+    // 59.94DF drops labels 00 to 03 of every minute except each tenth: 35964 frames per 10 minutes
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "00:10:00;00").ToFrames().GetValue(), 35964);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(35964)).ToString(), "00:10:00;00");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(35963)).ToString(), "00:09:59;59");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "00:01:00;04").ToFrames().GetValue(), 3600);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(3600)).ToString(), "00:01:00;04");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, Frames(3599)).ToString(), "00:00:59;59");
+
+    // labels 00 to 03 do not exist at minutes 1 to 9, but do at the tenth minute
+    ASSERT_THROW(Timecode(Framerate::FPS_5994DF, "00:01:00;03"), Timecode::InvalidDropFrame);
+    ASSERT_THROW(Timecode(Framerate::FPS_5994DF, "00:09:00;00"), Timecode::InvalidDropFrame);
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "00:10:00;00").ToString(), "00:10:00;00");
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "00:00:00;00").ToString(), "00:00:00;00");
+
+    // one hour real time at 59.94DF: 216000 labels minus 4 labels per dropped minute
+    ASSERT_EQ(Timecode(Framerate::FPS_5994DF, "01:00:00;00").ToFrames().GetValue(),
+              216000 - 4 * (60 - 6));
+
+    // continuous stepping skips labels 00 to 03 of minutes 1 to 9 and does not skip at minute 10
+    Timecode tc(Framerate::FPS_5994DF, "00:00:59;59");
+    ++tc;
+    ASSERT_EQ(tc.ToString(), "00:01:00;04");
+    Timecode tc10(Framerate::FPS_5994DF, "00:09:59;59");
+    ++tc10;
+    ASSERT_EQ(tc10.ToString(), "00:10:00;00");
+    --tc10;
+    ASSERT_EQ(tc10.ToString(), "00:09:59;59");
+}
+
 TEST_F(TimecodeTests, ToString)
 {
     for (auto framerate : Framerate::values())
@@ -617,8 +648,9 @@ TEST_F(TimecodeTests, IncDecOperators)
     // make sure the operation got executed as often as expected:
 
     // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
+    // 36 frames dropped every 10 minutes = 36 * 6 every hour for 59.94DF,
     // during 2 hours, once going up, once going down
-    const int dropped = (18 + 18) * 6 * 2 * 2;
+    const int dropped = (18 + 18 + 36) * 6 * 2 * 2;
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -658,8 +690,9 @@ TEST_F(TimecodeTests, IncDecOperatorsContinue)
     // make sure the operation got executed as often as expected:
 
     // 18 frames dropped every 10 minutes = 18 * 6 every hour for 29.97DF and for 30DF,
+    // 36 frames dropped every 10 minutes = 36 * 6 every hour for 59.94DF,
     // during 2 hours, once going up, once going down
-    const int dropped = (18 + 18) * 6 * 2 * 2;
+    const int dropped = (18 + 18 + 36) * 6 * 2 * 2;
 
     ASSERT_EQ(cnt, summedFrameCounts() * 2 * 2 * 60 * 60 - dropped);
 }
@@ -893,9 +926,10 @@ TEST_F(TimecodeTests, FromStringToSamples)
         const char* str1Sec = framerate.GetFrameCount() > 100 ? "00:00:01:000"
                               : framerate.IsDrop()            ? "00:00:01;00"
                                                               : "00:00:01:00";
-        const char* str1Min = framerate.GetFrameCount() > 100 ? "00:01:00:000"
-                              : framerate.IsDrop()            ? "00:01:00;02"
-                                                              : "00:01:00:00";
+        const char* str1Min = framerate.GetFrameCount() > 100       ? "00:01:00:000"
+                              : framerate.GetDropFramesPerMinute() == 4 ? "00:01:00;04"
+                              : framerate.IsDrop()                      ? "00:01:00;02"
+                                                                        : "00:01:00:00";
         ASSERT_EQ(Timecode(framerate, strZero).ToSamples(sr).GetValue(), 0);
         ASSERT_EQ(Timecode(framerate, str1Frm).ToSamples(sr).GetValue(), oneFrmInSamples);
         ASSERT_EQ(Timecode(framerate, str1Sec).ToSamples(sr).GetValue(), oneSecInSamples);
