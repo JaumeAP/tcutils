@@ -150,7 +150,7 @@ public:
     /** @brief Frames dropped at each minute boundary, except every tenth minute: 2 for 29.97DF and
      * 30DF, 4 for 59.94DF, 0 for non drop-frame framerates. */
     int GetDropFramesPerMinute() const;
-    /** @brief Whether this framerate is an NTSC 1000/1001 framerate (23.976 and 29.97) */
+    /** @brief Whether this framerate is an NTSC 1000/1001 framerate (23.976, 29.97, 59.94 and their drop-frame variants) */
     bool IsRatio1001() const;
     /** @brief Whether this framerate is a high framerate (double and quadruple of 24,25,30 fps, and
      * 59.94 and 59.94DF) */

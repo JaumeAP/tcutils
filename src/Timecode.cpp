@@ -272,9 +272,22 @@ Timecode::Timecode(Framerate framerate,
     }
 }
 
+namespace
+{
+    // -1 is the sentinel for "not set"; any other negative frame count is invalid.
+    Frames ValidatedFrames(Frames frames)
+    {
+        if (frames.GetValue() < -1)
+        {
+            throw Timecode::NegativeValues();
+        }
+        return frames;
+    }
+}
+
 Timecode::Timecode(Framerate framerate, Frames frames, WrapMode wrapMode)
 : Timecode(
-      frames.GetValue() == -1 ? Framerate() : framerate,
+      ValidatedFrames(frames).GetValue() == -1 ? Framerate() : framerate,
       Timecode::TimeParameters(framerate,
                                framerate.IsDrop() && frames.GetValue() >= 0
                                    ? frames.GetValue() +

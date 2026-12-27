@@ -45,10 +45,10 @@ namespace
     inline int32_t dropFramesToAddForFrames(const int32_t frames,
                                             const Dolby::TcUtils::Framerate& framerate)
     {
-        const int32_t drop            = framerate.GetDropFramesPerMinute();
-        const int32_t framesPerMin    = 60 * framerate.GetFrameCount();
-        const int32_t framesPer10Mins = 10 * framesPerMin - 9 * drop;
-        const int32_t numBlocks10mins = frames / framesPer10Mins;
+        const int32_t drop              = framerate.GetDropFramesPerMinute();
+        const int32_t framesPerMin      = 60 * framerate.GetFrameCount();
+        const int32_t framesPer10Mins   = 10 * framesPerMin - 9 * drop;
+        const int32_t numBlocks10mins   = frames / framesPer10Mins;
         const int32_t framesInLastBlock = frames % framesPer10Mins;
         return
             // every block of 10 mins, 9 minute boundaries drop `drop` frames each
